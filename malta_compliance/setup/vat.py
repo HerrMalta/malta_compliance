@@ -1,12 +1,15 @@
 """Malta VAT setup: the tax categories of vat/categories.py, per company the sales and purchase tax templates of a
-registration under Article 10 or the purchase tax templates of a registration under Article 12, the record "Malta
-VAT Registration" of a company, and the Journal Entry fields of the VAT settlement (vat/settlement.py). An Article
-11 company charges no VAT and books purchases gross, so its own categories have no templates."""
+registration under Article 10 or the purchase tax templates of a registration under Article 12, the sales templates
+of the Union scheme, the record "Malta VAT Registration" of a company, the Journal Entry fields of the VAT
+settlement (vat/settlement.py) and the fields of the place of supply (docs/oss.md): the kind of supply of an Item
+and of a Sales Invoice Item, and on a Sales Invoice the dispatch of goods from Malta and the evidence of the
+customer's location. An Article 11 company charges no VAT and books purchases gross, so its own categories have no
+templates, except those of the Union scheme."""
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from malta_compliance.vat import books, registration
+from malta_compliance.vat import books, oss_rules, registration
 from malta_compliance.vat.categories import (
 	ARTICLE_11,
 	ARTICLE_12,
@@ -14,9 +17,23 @@ from malta_compliance.vat.categories import (
 	CATEGORIES,
 	COST,
 	PURCHASE,
+	SALES,
 	TEMPLATE_ACCOUNTS,
+	UNION,
+	UNION_ACCOUNT,
 )
 from malta_compliance.vat.return_form import LINE
+
+SUPPLY_KIND_FIELD = "mc_supply_kind"
+DISPATCHED_FIELD = "mc_dispatched_from_malta"
+EVIDENCE_FIELD = "mc_location_evidence"
+# Options of the kind of supply, with an empty first option.
+KIND_OPTIONS = "\n".join(("", *oss_rules.KINDS))
+SUPPLY_KIND_DESCRIPTION = (
+	"Kind of supply for the place of supply to consumers in other Member States (VAT Act, Third Schedule): "
+	"telecommunications, broadcasting or electronic services such as software and its updates supplied over the "
+	"internet, goods, or other services. Empty: Goods for a stock item, otherwise Services."
+)
 
 CUSTOM_FIELDS = {
 	"Journal Entry": [
@@ -38,10 +55,62 @@ CUSTOM_FIELDS = {
 			"no_copy": 1,
 			"description": "Last day of the VAT return period settled by this entry",
 		},
-	]
+	],
+	"Item": [
+		{
+			"fieldname": SUPPLY_KIND_FIELD,
+			"label": "Malta Supply Kind",
+			"fieldtype": "Select",
+			"options": KIND_OPTIONS,
+			"insert_after": "is_stock_item",
+			"description": SUPPLY_KIND_DESCRIPTION,
+		}
+	],
+	"Sales Invoice Item": [
+		{
+			"fieldname": SUPPLY_KIND_FIELD,
+			"label": "Malta Supply Kind",
+			"fieldtype": "Select",
+			"options": KIND_OPTIONS,
+			"insert_after": "item_group",
+			"fetch_from": f"item_code.{SUPPLY_KIND_FIELD}",
+			"fetch_if_empty": 1,
+			"description": SUPPLY_KIND_DESCRIPTION,
+		}
+	],
+	"Sales Invoice": [
+		{
+			"fieldname": "mc_place_of_supply_section",
+			"label": "Place of Supply",
+			"fieldtype": "Section Break",
+			"insert_after": "company_contact_person",
+			"collapsible": 1,
+			"description": "Place of supply to consumers in other Member States (docs/oss.md of the app Malta Compliance).",
+		},
+		{
+			"fieldname": DISPATCHED_FIELD,
+			"label": "Goods Dispatched from Malta to the Customer",
+			"fieldtype": "Check",
+			"insert_after": "mc_place_of_supply_section",
+			"description": "Goods dispatched or transported by or for the seller from Malta to the customer in another "
+			"Member State: a distance sale when the customer is a consumer.",
+		},
+		{
+			"fieldname": EVIDENCE_FIELD,
+			"label": "Evidence of the Customer's Location",
+			"fieldtype": "Table",
+			"options": "Malta Location Evidence",
+			"insert_after": DISPATCHED_FIELD,
+			"allow_on_submit": 1,
+			"description": "For telecommunications, broadcasting or electronic services to a consumer: two items naming "
+			"the same country, or one item from a third party (Regulation (EU) No 282/2011, art. 24b and 24f).",
+		},
+	],
 }
 
 
+# Description of the row of a Union scheme template, whose rate each invoice sets.
+UNION_DESCRIPTION = "VAT of the Member State of consumption"
 # Suffix of the description of a template row by its account key.
 DESCRIPTION = {
 	"input_reverse": " reverse charge",
@@ -86,7 +155,7 @@ def ensure_template(company: str, title: str, direction: str, rows: tuple) -> st
 		row = {
 			"charge_type": "On Net Total",
 			"account_head": account(company, TEMPLATE_ACCOUNTS[key]),
-			"description": f"VAT {rate}%" + DESCRIPTION.get(key, ""),
+			"description": UNION_DESCRIPTION if key == UNION else f"VAT {rate}%" + DESCRIPTION.get(key, ""),
 			"rate": rate,
 			"cost_center": cost_center,
 		}
@@ -114,6 +183,17 @@ def ensure_article_12_templates(company: str) -> list[str]:
 	"""Creates the missing purchase templates of a registration under Article 12; returns the names of the created
 	templates."""
 	created = [ensure_template(company, c.title, PURCHASE, c.rows) for c in ARTICLE_12]
+	return [name for name in created if name]
+
+
+def ensure_union_templates(company: str) -> list[str]:
+	"""Creates the missing sales templates of the Article 11 categories of the Union scheme where the company has the
+	account 2230; returns the names of the created templates. The Article 10 ones are among ensure_templates."""
+	if not frappe.db.exists("Account", {"company": company, "account_number": UNION_ACCOUNT, "is_group": 0}):
+		return []
+	created = [
+		ensure_template(company, c.title, SALES, ((UNION, 0, "Add"),)) for c in ARTICLE_11 if c.union_scheme
+	]
 	return [name for name in created if name]
 
 
@@ -150,7 +230,7 @@ def setup_vat(company: str, vat_article: int, article_12: bool = False) -> list[
 	"""The tax categories and the templates of the registrations of a company; returns the names of the created
 	templates."""
 	ensure_tax_categories()
-	created = ensure_templates(company) if int(vat_article) == 10 else []
+	created = ensure_templates(company) if int(vat_article) == 10 else ensure_union_templates(company)
 	if article_12:
 		created += ensure_article_12_templates(company)
 	return created

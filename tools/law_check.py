@@ -1,6 +1,7 @@
 """Compares the consolidated Maltese texts behind the rule registers (malta_compliance/assets/rules.py for capital
 allowances, malta_compliance/tax/rules.py for income tax, provisional tax and Class 2 contributions,
-malta_compliance/vat/rules.py for the VAT registrations under Articles 11 and 12) and behind the VAT return with the
+malta_compliance/vat/rules.py for the VAT registrations under Articles 11 and 12, malta_compliance/vat/oss_rules.py for
+the place of supply to consumers in other Member States) and behind the VAT return with the
 versions recorded in malta_compliance/assets/law_versions.json: the version date in the ELI path of legislation.mt
 and the SHA-256 of the consolidated PDF. The version path alone does not suffice; S.L. 123.01 keeps the version
 2010-07-22 although it holds an amendment of 2018. The Class 2 tables of MTCA and the Budget speeches are not

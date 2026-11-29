@@ -1,6 +1,7 @@
 """The VAT registrations of a company from its record "Malta VAT Registration": the registration under Article 10
-or Article 11 on a date, a registration under Article 12 beside it, and the first known day of a registration. A
-row without a first day applies from before the books, a row without a last day until further notice.
+or Article 11 on a date, a registration under Article 12 or the Union scheme beside it, the option for the place of
+supply in the customer's Member State, and the first known day of a registration. A row without a first day applies
+from before the books, a row without a last day until further notice.
 """
 
 from datetime import date
@@ -12,8 +13,12 @@ DOCTYPE = "Malta VAT Registration"
 ARTICLE_10 = "Article 10"
 ARTICLE_11 = "Article 11"
 ARTICLE_12 = "Article 12"
+UNION_SCHEME = "Union scheme"
 # Registrations that exclude each other on a day.
 EXCLUSIVE = ((ARTICLE_10, ARTICLE_11), (ARTICLE_10, ARTICLE_12))
+# Registrations giving the VAT identification number used in the Union scheme (Regulation (EU) No 282/2011 art.
+# 57e; docs/oss.md, "Readings").
+IDENTIFIED = (ARTICLE_10, ARTICLE_12)
 
 
 def get(company: str):
@@ -72,3 +77,32 @@ def described(doc, article: str) -> str:
 			text += f" until {getdate(row.to_date).isoformat()}"
 		parts.append(text)
 	return ", ".join(parts)
+
+
+def periods(doc, article: str) -> list[tuple[date | None, date | None]]:
+	"""The rows of the article as (first, last), None for an open end."""
+	return [
+		(getdate(row.from_date) if row.from_date else None, getdate(row.to_date) if row.to_date else None)
+		for row in rows(doc, article)
+	]
+
+
+def option_periods(doc) -> list[tuple[date | None, date | None]]:
+	"""The option for the place of supply in the customer's Member State as (first, last), or none."""
+	if not doc.get("option_from"):
+		return []
+	return [(getdate(doc.option_from), getdate(doc.option_to) if doc.get("option_to") else None)]
+
+
+def uncovered(doc, first: date, last: date, articles: tuple[str, ...]) -> date | None:
+	"""The first day from first to last that no row of the articles covers, or None."""
+	covering = sorted((bounds(row) for row in doc.registrations if row.article in articles), key=lambda b: b[0])
+	day = first
+	for start, end in covering:
+		if start > day:
+			break
+		if end >= day:
+			if end >= last:
+				return None
+			day = date.fromordinal(end.toordinal() + 1)
+	return day

@@ -19,7 +19,11 @@ OUTPUT_ACCOUNTS = ("output", "output_reverse")
 # 5(2)): an expense. For a fixed asset the row is booked on the asset's fixed asset account instead, as part of the
 # asset's cost.
 COST = "non_recoverable"
-TEMPLATE_ACCOUNTS = {**ACCOUNTS, COST: "5960"}
+# Account of the VAT of another Member State on sales declared in the Union scheme (oss.py): not Maltese VAT, so
+# neither the VAT return nor its settlement reads it.
+UNION = "union"
+UNION_ACCOUNT = "2230"
+TEMPLATE_ACCOUNTS = {**ACCOUNTS, COST: "5960", UNION: UNION_ACCOUNT}
 
 # VAT of an invoice entering a line: none (tax base only), the output VAT charged or self-charged, or the input VAT
 # deducted.
@@ -73,6 +77,10 @@ CATEGORIES = (
 	("VAT Box 18a/23a Malta 7%", SALES, (("18a", None, OUTPUT),), (("output", 7, "Add"),)),
 	("VAT Box 18b/23b Malta 12%", SALES, (("18b", None, OUTPUT),), (("output", 12, "Add"),)),
 	("VAT Box 19/24 Malta 5%", SALES, (("19", None, OUTPUT),), (("output", 5, "Add"),)),
+	# Supplies to consumers taking place in another Member State whose VAT is declared in the Union scheme of the One
+	# Stop Shop (docs/oss.md): value in box 2, the VAT of that state on 2230 at its rate, set on each invoice.
+	("VAT Box 2 Services Union scheme", SALES, (("2", None, BASE),), ((UNION, 0, "Add"),)),
+	("VAT Box 2 Goods distance sales Union scheme", SALES, (("2", None, BASE),), ((UNION, 0, "Add"),)),
 	("VAT Box 20 Exempt with credit or export", SALES, (("20", None, BASE),), (("output", 0, "Add"),)),
 	("VAT Box 21 Exempt without credit", SALES, (("21", None, BASE),), (("output", 0, "Add"),)),
 	("VAT Box 3/6 9/13 EU goods for resale reverse charge", PURCHASE, EU_RESALE, reverse_charge(18)),
@@ -157,6 +165,16 @@ TARGETS = {title: targets for title, _direction, targets, _rows in CATEGORIES}
 DIRECTION = {title: direction for title, direction, _targets, _rows in CATEGORIES}
 # Rate of the category's tax template, for invoices whose VAT rows carry an amount without a rate.
 TEMPLATE_RATE = {title: rows[0][1] for title, _direction, _targets, rows in CATEGORIES if rows}
+# Parts of the return of the Union scheme (oss.SERVICES, oss.GOODS) per tax category of a sale declared in it,
+# Articles 10 and 11.
+UNION_SERVICES = "services"
+UNION_GOODS = "goods"
+UNION_SCHEME = {
+	"VAT Box 2 Services Union scheme": UNION_SERVICES,
+	"VAT Box 2 Goods distance sales Union scheme": UNION_GOODS,
+	"VAT Art 11 Box 2 Services Union scheme": UNION_SERVICES,
+	"VAT Art 11 Box 1 Goods distance sales Union scheme": UNION_GOODS,
+}
 # Categories whose self-charged VAT is a cost of the purchase: their Add row is booked on an expense or fixed asset
 # account, which is not a VAT account.
 NOT_DEDUCTIBLE = frozenset(
@@ -190,7 +208,8 @@ class Article11Category:
 	"""Tax category of an Article 11 company. box: box of the declaration, None for none. turnover: TURNOVER_MALTA
 	or TURNOVER_OUTSIDE for a sale counted towards the small-enterprise limit, None otherwise. eu_customer: a
 	service whose VAT the customer in another Member State pays. eu_goods: goods acquired from another Member
-	State with the VAT of that State, counted towards the acquisitions threshold."""
+	State with the VAT of that State, counted towards the acquisitions threshold. union_scheme: a sale whose VAT
+	of another Member State is declared in the Union scheme; the declaration holds its net value."""
 
 	title: str
 	direction: str
@@ -198,6 +217,7 @@ class Article11Category:
 	turnover: str | None = None
 	eu_customer: bool = False
 	eu_goods: bool = False
+	union_scheme: bool = False
 
 
 @dataclass(frozen=True)
@@ -226,6 +246,12 @@ ARTICLE_11 = (
 		"VAT Art 11 Box 2 Services EU business customer liable", SALES, "2", TURNOVER_OUTSIDE, eu_customer=True
 	),
 	Article11Category("VAT Art 11 Box 2 Services outside Malta", SALES, "2", TURNOVER_OUTSIDE),
+	# Sales taking place in another Member State declared in the Union scheme, with a VAT identification number
+	# under Article 12 (docs/oss.md, "Readings").
+	Article11Category("VAT Art 11 Box 2 Services Union scheme", SALES, "2", TURNOVER_OUTSIDE, union_scheme=True),
+	Article11Category(
+		"VAT Art 11 Box 1 Goods distance sales Union scheme", SALES, "1", TURNOVER_OUTSIDE, union_scheme=True
+	),
 	Article11Category("VAT Art 11 Box 3 Stock for re-sale", PURCHASE, "3"),
 	Article11Category("VAT Art 11 Box 3 Stock for re-sale from EU", PURCHASE, "3", eu_goods=True),
 	Article11Category("VAT Art 11 Box 4 Capital assets", PURCHASE, "4"),

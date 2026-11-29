@@ -1,0 +1,55 @@
+{%
+	const rows = (original_data || data).filter((row) => row.kind);
+	const amount = (value) => (value === null || value === undefined ? "" : format_number(value, null, 2));
+	const percent = (value) => (value === null || value === undefined ? "" : format_number(value, null, 2) + "%");
+	const label = (row) => {
+		if (row.kind === "invoice") {
+			return [frappe.datetime.str_to_user(row.posting_date), row.voucher_no, row.line].join("   ");
+		}
+		return row.line;
+	};
+	const period = rows.length ? rows[0].period_label : "";
+%}
+<style>
+	.mc-oss { width: 100%; border-collapse: collapse; font-size: 10px; }
+	.mc-oss th, .mc-oss td { padding: 2px 6px; border: none; vertical-align: bottom; }
+	.mc-oss .mc-number { text-align: right; white-space: nowrap; width: 13%; }
+	.mc-oss .mc-head th { font-weight: bold; border-bottom: 2px solid #000; text-align: center; }
+	.mc-oss .mc-head th:first-child { text-align: left; }
+	.mc-oss .mc-columns th { font-weight: bold; border-bottom: 1px solid #000; padding-top: 12px; }
+	.mc-oss .mc-section td { font-weight: bold; border-bottom: 1px solid #000; padding-top: 8px; }
+	.mc-oss .mc-supply td:first-child, .mc-oss .mc-correction td:first-child, .mc-oss .mc-balance td:first-child { padding-left: 24px; }
+	.mc-oss .mc-total td { font-weight: bold; }
+	.mc-oss .mc-total td:first-child { padding-left: 24px; }
+	.mc-oss .mc-invoice td { color: #555; font-size: 9px; }
+	.mc-oss .mc-invoice td:first-child { padding-left: 44px; }
+	.mc-oss .mc-final td { font-weight: bold; border-bottom: 3px double #000; padding-top: 12px; }
+</style>
+<table class="mc-oss">
+	<thead>
+		<tr class="mc-head">
+			<th colspan="3">{%= filters.company %}</th>
+			<th class="mc-number" colspan="3">{%= period %}</th>
+		</tr>
+		<tr class="mc-columns">
+			<th></th>
+			<th>{%= __("Member State") %}</th>
+			<th>{%= __("Rate type") %}</th>
+			<th class="mc-number">{%= __("Rate") %}</th>
+			<th class="mc-number">{%= __("Taxable amount") %}</th>
+			<th class="mc-number">{%= __("VAT") %}</th>
+		</tr>
+	</thead>
+	<tbody>
+		{% for (const row of rows) { %}
+		<tr class="mc-{%= row.kind %}">
+			<td>{%= label(row) %}</td>
+			<td>{%= row.state || "" %}</td>
+			<td>{%= row.rate_type || "" %}</td>
+			<td class="mc-number">{%= percent(row.rate) %}</td>
+			<td class="mc-number">{%= amount(row.base) %}</td>
+			<td class="mc-number">{%= amount(row.vat) %}</td>
+		</tr>
+		{% } %}
+	</tbody>
+</table>

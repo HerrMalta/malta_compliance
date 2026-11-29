@@ -13,7 +13,14 @@ from frappe import _
 from frappe.utils import cint, flt, getdate
 
 from malta_compliance.vat import return_form
-from malta_compliance.vat.categories import ACCOUNTS, INPUT_ACCOUNTS, NOT_DEDUCTIBLE, OUTPUT_ACCOUNTS
+from malta_compliance.vat.categories import (
+	ACCOUNTS,
+	INPUT_ACCOUNTS,
+	NOT_DEDUCTIBLE,
+	OUTPUT_ACCOUNTS,
+	UNION_ACCOUNT,
+	UNION_SCHEME,
+)
 from malta_compliance.vat.return_form import money
 
 SETTLEMENT_ACCOUNT = "2290"
@@ -101,6 +108,7 @@ def vat_return(
 ) -> ReturnData:
 	accounts = vat_accounts(company)
 	key_of = {name: key for key, name in accounts.items() if key != "settlement"}
+	union = frappe.db.get_value("Account", {"company": company, "account_number": UNION_ACCOUNT, "is_group": 0})
 	invoices, expected, ignored = [], {}, []
 	drafts = []
 	for doctype in INVOICE_DOCTYPES:
@@ -131,7 +139,7 @@ def vat_return(
 			):
 				taxes[row.parent].append(row)
 		for doc in docs:
-			invoice, posted, rows_ignored = read_invoice(doctype, doc, taxes[doc.name], key_of)
+			invoice, posted, rows_ignored = read_invoice(doctype, doc, taxes[doc.name], key_of, union)
 			invoices.append(invoice)
 			expected[(doctype, doc.name)] = posted
 			ignored += rows_ignored
@@ -151,17 +159,21 @@ def vat_return(
 	return data
 
 
-def read_invoice(doctype: str, doc, rows, key_of: dict[str, str]):
+def read_invoice(doctype: str, doc, rows, key_of: dict[str, str], union: str | None = None):
 	"""The invoice for return_form, the entries its VAT rows post (debit minus credit per account) and the rows the
 	return does not count. In a category whose self-charged VAT is not deductible, the Add row on an account other
 	than a VAT account (5960 Non-recoverable VAT, or the fixed asset account of an asset) is that VAT as a cost of
-	the purchase."""
+	the purchase. On a sale of the Union scheme, the rows on its account `union` (2230) hold the VAT of another
+	Member State, which the return of the Union scheme reads (oss.py)."""
 	sale = doctype == "Sales Invoice"
 	cost_rows = not sale and doc.tax_category in NOT_DEDUCTIBLE
+	union_rows = sale and union and doc.tax_category in UNION_SCHEME
 	output = input_vat = 0
 	rates, posted, ignored = [], defaultdict(int), []
 	for row in rows:
 		amount = cents(row.base_tax_amount_after_discount_amount)
+		if union_rows and row.account_head == union:
+			continue
 		key = key_of.get(row.account_head)
 		deduct = not sale and row.add_deduct_tax == "Deduct"
 		if key is None:

@@ -1,0 +1,501 @@
+{
+ "source": "European Commission, Taxes in Europe Database (TEDB), VAT rates service retrieveVatRates, monthly states from 2016-07-01 to 2027-01-01, read on 2026-11-29; without the records of imports and of territories with their own rates; reduced rates of the types reduced, super-reduced and parking, without zero rates",
+ "rates": [
+  {
+   "member_state": "AT",
+   "valid_from": "2016-07-01",
+   "valid_to": "2026-06-30",
+   "standard_rate": 20.0,
+   "reduced_rates": "10, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "AT",
+   "valid_from": "2026-07-01",
+   "valid_to": null,
+   "standard_rate": 20.0,
+   "reduced_rates": "4.9, 10, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2026-07-01"
+  },
+  {
+   "member_state": "BE",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "6, 12",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "BG",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 20.0,
+   "reduced_rates": "9",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "CY",
+   "valid_from": "2016-07-01",
+   "valid_to": "2020-12-31",
+   "standard_rate": 19.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "CY",
+   "valid_from": "2021-01-01",
+   "valid_to": "2021-06-30",
+   "standard_rate": 19.0,
+   "reduced_rates": "5, 8, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2021-01-01"
+  },
+  {
+   "member_state": "CY",
+   "valid_from": "2021-07-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 19.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2021-07-01"
+  },
+  {
+   "member_state": "CY",
+   "valid_from": "2024-01-01",
+   "valid_to": null,
+   "standard_rate": 19.0,
+   "reduced_rates": "3, 5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "CZ",
+   "valid_from": "2016-07-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 21.0,
+   "reduced_rates": "10, 15",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "CZ",
+   "valid_from": "2024-01-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "12",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "DE",
+   "valid_from": "2016-07-01",
+   "valid_to": "2019-12-31",
+   "standard_rate": 19.0,
+   "reduced_rates": "7",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "DE",
+   "valid_from": "2020-01-01",
+   "valid_to": "2020-06-30",
+   "standard_rate": 19.0,
+   "reduced_rates": "5, 7",
+   "source": "European Commission, TEDB VAT rates service, state of 2020-01-01"
+  },
+  {
+   "member_state": "DE",
+   "valid_from": "2020-07-01",
+   "valid_to": "2020-12-31",
+   "standard_rate": 16.0,
+   "reduced_rates": "5, 7",
+   "source": "European Commission, TEDB VAT rates service, state of 2020-07-01"
+  },
+  {
+   "member_state": "DE",
+   "valid_from": "2021-01-01",
+   "valid_to": null,
+   "standard_rate": 19.0,
+   "reduced_rates": "7",
+   "source": "European Commission, TEDB VAT rates service, state of 2021-01-01"
+  },
+  {
+   "member_state": "DK",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 25.0,
+   "reduced_rates": "",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "EE",
+   "valid_from": "2016-07-01",
+   "valid_to": "2022-12-31",
+   "standard_rate": 20.0,
+   "reduced_rates": "9",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "EE",
+   "valid_from": "2023-01-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 20.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2023-01-01"
+  },
+  {
+   "member_state": "EE",
+   "valid_from": "2024-01-01",
+   "valid_to": "2024-12-31",
+   "standard_rate": 22.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "EE",
+   "valid_from": "2025-01-01",
+   "valid_to": "2025-06-30",
+   "standard_rate": 22.0,
+   "reduced_rates": "9, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2025-01-01"
+  },
+  {
+   "member_state": "EE",
+   "valid_from": "2025-07-01",
+   "valid_to": null,
+   "standard_rate": 24.0,
+   "reduced_rates": "9, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2025-07-01"
+  },
+  {
+   "member_state": "EL",
+   "valid_from": "2016-07-01",
+   "valid_to": "2016-12-31",
+   "standard_rate": 24.0,
+   "reduced_rates": "6, 13, 17",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "EL",
+   "valid_from": "2017-01-01",
+   "valid_to": "2017-12-31",
+   "standard_rate": 24.0,
+   "reduced_rates": "6, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2017-01-01"
+  },
+  {
+   "member_state": "EL",
+   "valid_from": "2018-01-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 24.0,
+   "reduced_rates": "6, 13, 17",
+   "source": "European Commission, TEDB VAT rates service, state of 2018-01-01"
+  },
+  {
+   "member_state": "EL",
+   "valid_from": "2024-01-01",
+   "valid_to": null,
+   "standard_rate": 24.0,
+   "reduced_rates": "4, 6, 13, 17",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "ES",
+   "valid_from": "2016-07-01",
+   "valid_to": "2023-06-30",
+   "standard_rate": 21.0,
+   "reduced_rates": "4, 10",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "ES",
+   "valid_from": "2023-07-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 21.0,
+   "reduced_rates": "",
+   "source": "European Commission, TEDB VAT rates service, state of 2023-07-01"
+  },
+  {
+   "member_state": "ES",
+   "valid_from": "2024-01-01",
+   "valid_to": "2024-12-31",
+   "standard_rate": 21.0,
+   "reduced_rates": "10",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "ES",
+   "valid_from": "2025-01-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "4, 10",
+   "source": "European Commission, TEDB VAT rates service, state of 2025-01-01"
+  },
+  {
+   "member_state": "FI",
+   "valid_from": "2016-07-01",
+   "valid_to": "2024-08-31",
+   "standard_rate": 24.0,
+   "reduced_rates": "10, 14",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "FI",
+   "valid_from": "2024-09-01",
+   "valid_to": "2025-12-31",
+   "standard_rate": 25.5,
+   "reduced_rates": "10, 14",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-09-01"
+  },
+  {
+   "member_state": "FI",
+   "valid_from": "2026-01-01",
+   "valid_to": null,
+   "standard_rate": 25.5,
+   "reduced_rates": "10, 13.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2026-01-01"
+  },
+  {
+   "member_state": "FR",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 20.0,
+   "reduced_rates": "2.1, 5.5, 10",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "HR",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 25.0,
+   "reduced_rates": "5, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "HU",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 27.0,
+   "reduced_rates": "5, 18",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "IE",
+   "valid_from": "2016-07-01",
+   "valid_to": "2020-08-31",
+   "standard_rate": 23.0,
+   "reduced_rates": "4.8, 9, 13.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "IE",
+   "valid_from": "2020-09-01",
+   "valid_to": "2021-02-28",
+   "standard_rate": 21.0,
+   "reduced_rates": "4.8, 9, 13.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2020-09-01"
+  },
+  {
+   "member_state": "IE",
+   "valid_from": "2021-03-01",
+   "valid_to": "2023-06-30",
+   "standard_rate": 23.0,
+   "reduced_rates": "4.8, 9, 13.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2021-03-01"
+  },
+  {
+   "member_state": "IE",
+   "valid_from": "2023-07-01",
+   "valid_to": null,
+   "standard_rate": 23.0,
+   "reduced_rates": "9, 13.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2023-07-01"
+  },
+  {
+   "member_state": "IT",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 22.0,
+   "reduced_rates": "4, 5, 10",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "LT",
+   "valid_from": "2016-07-01",
+   "valid_to": "2025-12-31",
+   "standard_rate": 21.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "LT",
+   "valid_from": "2026-01-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "5, 12",
+   "source": "European Commission, TEDB VAT rates service, state of 2026-01-01"
+  },
+  {
+   "member_state": "LU",
+   "valid_from": "2016-07-01",
+   "valid_to": "2022-12-31",
+   "standard_rate": 17.0,
+   "reduced_rates": "3, 8, 14",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "LU",
+   "valid_from": "2023-01-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 16.0,
+   "reduced_rates": "3, 7, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2023-01-01"
+  },
+  {
+   "member_state": "LU",
+   "valid_from": "2024-01-01",
+   "valid_to": null,
+   "standard_rate": 17.0,
+   "reduced_rates": "3, 8, 14",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "LV",
+   "valid_from": "2016-07-01",
+   "valid_to": "2017-12-31",
+   "standard_rate": 21.0,
+   "reduced_rates": "12",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "LV",
+   "valid_from": "2018-01-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "5, 12",
+   "source": "European Commission, TEDB VAT rates service, state of 2018-01-01"
+  },
+  {
+   "member_state": "MT",
+   "valid_from": "2016-07-01",
+   "valid_to": "2023-12-31",
+   "standard_rate": 18.0,
+   "reduced_rates": "5, 7",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "MT",
+   "valid_from": "2024-01-01",
+   "valid_to": null,
+   "standard_rate": 18.0,
+   "reduced_rates": "5, 7, 12",
+   "source": "European Commission, TEDB VAT rates service, state of 2024-01-01"
+  },
+  {
+   "member_state": "NL",
+   "valid_from": "2016-07-01",
+   "valid_to": "2018-12-31",
+   "standard_rate": 21.0,
+   "reduced_rates": "6",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "NL",
+   "valid_from": "2019-01-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "9",
+   "source": "European Commission, TEDB VAT rates service, state of 2019-01-01"
+  },
+  {
+   "member_state": "PL",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 23.0,
+   "reduced_rates": "5, 8",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "PT",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 23.0,
+   "reduced_rates": "6, 13",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "RO",
+   "valid_from": "2016-07-01",
+   "valid_to": "2016-12-31",
+   "standard_rate": 20.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "RO",
+   "valid_from": "2017-01-01",
+   "valid_to": "2025-07-31",
+   "standard_rate": 19.0,
+   "reduced_rates": "5, 9",
+   "source": "European Commission, TEDB VAT rates service, state of 2017-01-01"
+  },
+  {
+   "member_state": "RO",
+   "valid_from": "2025-08-01",
+   "valid_to": null,
+   "standard_rate": 21.0,
+   "reduced_rates": "11",
+   "source": "European Commission, TEDB VAT rates service, state of 2025-08-01"
+  },
+  {
+   "member_state": "SE",
+   "valid_from": "2016-07-01",
+   "valid_to": null,
+   "standard_rate": 25.0,
+   "reduced_rates": "6, 12",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "SI",
+   "valid_from": "2016-07-01",
+   "valid_to": "2019-12-31",
+   "standard_rate": 22.0,
+   "reduced_rates": "9.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "SI",
+   "valid_from": "2020-01-01",
+   "valid_to": null,
+   "standard_rate": 22.0,
+   "reduced_rates": "5, 9.5",
+   "source": "European Commission, TEDB VAT rates service, state of 2020-01-01"
+  },
+  {
+   "member_state": "SK",
+   "valid_from": "2016-07-01",
+   "valid_to": "2023-06-30",
+   "standard_rate": 20.0,
+   "reduced_rates": "10",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  },
+  {
+   "member_state": "SK",
+   "valid_from": "2023-07-01",
+   "valid_to": "2024-12-31",
+   "standard_rate": 20.0,
+   "reduced_rates": "5, 10",
+   "source": "European Commission, TEDB VAT rates service, state of 2023-07-01"
+  },
+  {
+   "member_state": "SK",
+   "valid_from": "2025-01-01",
+   "valid_to": null,
+   "standard_rate": 23.0,
+   "reduced_rates": "5, 19",
+   "source": "European Commission, TEDB VAT rates service, state of 2025-01-01"
+  },
+  {
+   "member_state": "GB",
+   "valid_from": "2016-07-01",
+   "valid_to": "2020-12-31",
+   "standard_rate": 20.0,
+   "reduced_rates": "5",
+   "source": "European Commission, TEDB VAT rates service, state of 2016-07-01"
+  }
+ ]
+}

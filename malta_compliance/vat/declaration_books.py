@@ -1,7 +1,8 @@
 """Reads the books of a company for the Article 11 declaration (declaration.py) and the notices of Article 12
 (article12.py): the submitted Sales and Purchase Invoices of a period without opening invoices, the held drafts,
 and the payments of self-charged VAT. The VAT self-charged on a purchase is the total of its tax rows deducted on
-2220 Output VAT Reverse Charge; a debit on that account from any other voucher is a payment.
+2220 Output VAT Reverse Charge; a debit on that account from any other voucher is a payment. A sale of the Union
+scheme counts at its net total, without the VAT of the Member State of consumption.
 """
 
 from collections import defaultdict
@@ -12,7 +13,7 @@ from frappe import _
 from frappe.utils import getdate
 
 from malta_compliance.vat.books import INVOICE_DOCTYPES, PARTY_FIELD, cents
-from malta_compliance.vat.categories import ACCOUNTS
+from malta_compliance.vat.categories import ACCOUNTS, UNION_SCHEME
 from malta_compliance.vat.declaration import Document
 
 PAYABLE = ACCOUNTS["output_reverse"]
@@ -49,10 +50,10 @@ def documents(company: str, first: date, last: date) -> list[Document]:
 	found = []
 	for doctype in INVOICE_DOCTYPES:
 		dated = {"company": company, "posting_date": ["between", [first, last]]}
-		fields = ["name", "posting_date", PARTY_FIELD[doctype], "tax_category", "base_grand_total"]
+		fields = ["name", "posting_date", PARTY_FIELD[doctype], "tax_category", "base_grand_total", "base_net_total"]
 		purchase = doctype == "Purchase Invoice"
 		if purchase:
-			fields += ["base_net_total", "bill_date"]
+			fields.append("bill_date")
 		docs = frappe.get_all(
 			doctype,
 			filters={**dated, "docstatus": 1, "is_opening": ["!=", "Yes"]},
@@ -74,6 +75,7 @@ def documents(company: str, first: date, last: date) -> list[Document]:
 				charged[row.parent] += cents(row.base_tax_amount_after_discount_amount)
 		for doc in docs:
 			vat = charged[doc.name]
+			total = doc.base_net_total if doc.tax_category in UNION_SCHEME else doc.base_grand_total
 			found.append(
 				Document(
 					doctype=doctype,
@@ -81,8 +83,8 @@ def documents(company: str, first: date, last: date) -> list[Document]:
 					posting_date=getdate(doc.posting_date),
 					party=doc.get(PARTY_FIELD[doctype]) or "",
 					category=doc.tax_category or "",
-					amount=cents(doc.base_grand_total) + vat,
-					net=cents(doc.base_net_total) if purchase else cents(doc.base_grand_total),
+					amount=cents(total) + vat,
+					net=cents(doc.base_net_total) if purchase else cents(total),
 					vat=vat,
 					invoice_date=getdate(doc.bill_date) if purchase and doc.bill_date else None,
 				)

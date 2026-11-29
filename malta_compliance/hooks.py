@@ -277,7 +277,7 @@ after_install = [
 # Capital allowances (docs/capital-allowances.md)
 # -----------------------------------------------
 
-after_migrate = ["malta_compliance.assets.selfcheck.run"]
+after_migrate = ["malta_compliance.assets.selfcheck.run", "malta_compliance.setup.oss.sync_rates"]
 
 override_doctype_class = {
 	"Asset Depreciation Schedule": "malta_compliance.assets.schedule.MaltaAssetDepreciationSchedule",

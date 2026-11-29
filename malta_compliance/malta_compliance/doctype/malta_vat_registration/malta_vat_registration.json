@@ -9,7 +9,12 @@
   "column_break_company",
   "activity",
   "section_registrations",
-  "registrations"
+  "registrations",
+  "section_option",
+  "option_notified",
+  "column_break_option",
+  "option_from",
+  "option_to"
  ],
  "fields": [
   {
@@ -46,10 +51,42 @@
    "label": "Registrations",
    "options": "Malta VAT Registration Period",
    "reqd": 1
+  },
+  {
+   "collapsible": 1,
+   "description": "Option for the place of supply in the customer's Member State of telecommunications, broadcasting and electronic services and of distance sales of goods to consumers below the threshold of EUR 10,000 (VAT Act, Third Schedule, Part Two, item 10(4), Part One, item 4(5)(c)). From 2027 a registration under the Union scheme counts as the option.",
+   "fieldname": "section_option",
+   "fieldtype": "Section Break",
+   "label": "Place of Supply Option"
+  },
+  {
+   "description": "Date of the notice in writing to the Commissioner.",
+   "fieldname": "option_notified",
+   "fieldtype": "Date",
+   "label": "Option Notified On"
+  },
+  {
+   "fieldname": "column_break_option",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Not earlier than 30 days after the notice.",
+   "depends_on": "option_notified",
+   "fieldname": "option_from",
+   "fieldtype": "Date",
+   "label": "Option From",
+   "mandatory_depends_on": "option_notified"
+  },
+  {
+   "description": "Empty: in force. The option covers at least the calendar year it starts in and the following one.",
+   "depends_on": "option_from",
+   "fieldname": "option_to",
+   "fieldtype": "Date",
+   "label": "Option Until"
   }
  ],
  "links": [],
- "modified": "2026-11-20 18:00:00.000000",
+ "modified": "2026-11-29 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Malta Compliance",
  "name": "Malta VAT Registration",

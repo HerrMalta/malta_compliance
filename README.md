@@ -1,18 +1,18 @@
 ### Malta Compliance
 
-Malta tax helpers for ERPNext: VAT return, income tax, provisional tax and social security contributions (SSC)
+Malta tax helpers for ERPNext: VAT return, One Stop Shop, income tax, provisional tax and social security contributions (SSC)
 
 ### Desk
 
-The entry "Malta Compliance" on ERPNext's rail, the column of module icons at the left of the desk, opens the sidebar "Malta Compliance" with Malta Taxpayer, Malta Tax Year, Malta VAT Registration and the eight reports. The Dock record `malta_compliance/dock/malta_compliance/malta_compliance.json` mounts the entry on ERPNext's rail; Frappe shows no apps-screen tile for a mounted app. The icons of the entry and of the sidebar header are in `malta_compliance/public/icons/module-icons.svg`.
+The entry "Malta Compliance" on ERPNext's rail, the column of module icons at the left of the desk, opens the sidebar "Malta Compliance" with Malta Taxpayer, Malta Tax Year, Malta VAT Registration, Malta OSS VAT Rate and the ten reports. The Dock record `malta_compliance/dock/malta_compliance/malta_compliance.json` mounts the entry on ERPNext's rail; Frappe shows no apps-screen tile for a mounted app. The icons of the entry and of the sidebar header are in `malta_compliance/public/icons/module-icons.svg`.
 
 ### Company setup for a self-employed individual
 
 `malta_compliance.setup.company.setup_company` sets up an ERPNext company for a self-employed individual in Malta:
 
 - a chart of accounts (`setup/chart_self_employed.json`) with revenue split by place of supply, expense categories, VAT accounts, capital allowances, and owner capital and drawings;
-- the tax categories of the Maltese VAT return (section "VAT categories") and of the registrations under Articles 11 and 12, for a registration under Article 10 the sales and purchase tax templates of the return, for a registration under Article 12 the purchase tax templates of its categories (`setup/vat.py`), and the record "Malta VAT Registration" of the company; a company under Article 11 alone receives no templates and books purchases gross;
-- bank accounts, company address, fiscal years, default accounts, a service item, and the Sales Invoice field "Original Invoice No" for invoices issued outside ERPNext.
+- the tax categories of the Maltese VAT return (section "VAT categories") and of the registrations under Articles 11 and 12, for a registration under Article 10 the sales and purchase tax templates of the return, for a registration under Article 12 the purchase tax templates of its categories, the sales templates of the Union scheme (`setup/vat.py`), and the record "Malta VAT Registration" of the company; a company under Article 11 receives only the templates of the Union scheme and books purchases gross;
+- bank accounts, company address, fiscal years, default accounts, a service item, the Sales Invoice field "Original Invoice No" for invoices issued outside ERPNext, and the fields of the place of supply (section "Place of supply and One Stop Shop").
 
 The function is idempotent and takes all personal data as arguments:
 
@@ -42,6 +42,7 @@ Every invoice carries one tax category; a category enters its boxes with the net
 |---|---|---|
 | VAT Box 1 EU business customer liable | 1 | 2210 at 0% |
 | VAT Box 2 Supply outside Malta | 2 | 2210 at 0% |
+| VAT Box 2 Services Union scheme, VAT Box 2 Goods distance sales Union scheme | 2 (supplies taking place in another Member State, declared in the Union scheme) | 2230 Output VAT OSS at the rate of the Member State of consumption, set on each invoice |
 | VAT Box 18/23 Malta 18% | 18/23 | 2210 at 18% |
 | VAT Box 18 Malta tax in danger customer liable | 18, no tax (supply under the Commissioner's direction that the customer pays its VAT) | 2210 at 0% |
 | VAT Box 18a/23a Malta 7%, 18b/23b Malta 12%, 19/24 Malta 5% | 18a/23a, 18b/23b, 19/24 | 2210 at the rate |
@@ -77,6 +78,20 @@ The record "Malta VAT Registration" holds the registrations of a company with th
 
 The rules are held with their periods of validity, from 1999, and their sources in `malta_compliance/vat/rules.py`; the boxes, the limit tests and the notices are computed in `malta_compliance/vat/declaration.py` and `malta_compliance/vat/article12.py`. The three modules import no Frappe. `REVIEWED_UP_TO` names the last calendar year checked against the sources; later years produce a warning.
 
+### Place of supply and One Stop Shop
+
+Two independent rules decide where a sale to a consumer in another Member State takes place, and the Union scheme of the One Stop Shop declares the VAT of the other Member States in one quarterly return in Malta. The legal basis, with citations, the periods of the rules and the points no source settles, is in [docs/oss.md](docs/oss.md).
+
+- **Rule 1, the kind of supply**: the field "Malta Supply Kind" of an Item, copied to each Sales Invoice Item, names Telecommunications, broadcasting or electronic services (such as software and its updates supplied over the internet), Goods or Services; empty means Goods for a stock item and Services otherwise. A service of that kind to a consumer takes place where the consumer is (from 2015), to a business customer where the business is established. The table "Evidence of the Customer's Location" of a Sales Invoice holds the items of evidence (billing address, IP address, bank details and the others of Regulation (EU) No 282/2011, art. 24f) with the country each names and who provided it.
+- **Rule 2, the place-of-supply threshold**: while these services and the distance sales of goods (Sales Invoice field "Goods Dispatched from Malta to the Customer") to consumers in other Member States stay within 10,000 in the current and the preceding calendar year, they take place in Malta, unless the option for the customer's Member State applies (section "Place of Supply Option" of the Malta VAT Registration: notice, first and last day). From 2027 a registration under the Union scheme counts as the option.
+- **Union scheme**: a row "Union scheme" of the Malta VAT Registration holds the registration, beside a registration under Article 10 or Article 12. A sale declared in it carries "VAT Box 2 Services Union scheme" or "VAT Box 2 Goods distance sales Union scheme" (Article 11: "VAT Art 11 Box 2 Services Union scheme", "VAT Art 11 Box 1 Goods distance sales Union scheme"); its VAT is on 2230 Output VAT OSS, outside the VAT return and its settlement. Payments to the Commissioner and refunds of the Member States are booked on 2230 from the bank statement. "Malta OSS VAT Rate" holds the standard and reduced rates of each Member State by period, filled from the Commission's Taxes in Europe Database with every migration; a later change is entered as a new period.
+- **Report "Place of Supply Threshold Malta"**: filters Company, Year and Show Invoices. The threshold, the value of the preceding and of the current year, the value of the electronic services to consumers measured against the evidence limit of 100,000, and the sales of these kinds with their running total, place of supply, tax category and evidence check; without "Show Invoices" only the sales to check. The note names the sale by which the threshold is exceeded, the option and the Union scheme, and lists the sales whose category does not fit their place of supply or whose evidence does not suffice.
+- **Report "OSS Return Malta"**: filters Company, Year, Quarter and Show Invoices. The return of the quarter (Mini One Stop Shop until 30 June 2021): per part (services, goods dispatched from Malta) and Member State of consumption the rates with their type, taxable amount and VAT; the corrections of earlier quarters by credit notes; the balance per Member State, a negative one reimbursed by that state; the total due and its due date. The note lists the sales outside the registration, drafts, amendments of returns of the Mini One Stop Shop, corrections after the three years, rates not in Malta OSS VAT Rate, invoices in other currencies and the movements of 2230. Print and PDF follow the return (`oss_return_malta.html`).
+- **Booking scripts** call `malta_compliance.vat.oss_books.place_of_supply` (company, posting date, kind, country, business, net, dispatched): it returns where the sale takes place, the source, the registration under the Union scheme, the fitting tax categories, the rates of the Member State of consumption and the threshold of the year.
+- **Not covered**: suppliers established in more than one Member State, goods dispatched from other Member States, electronic interfaces as deemed suppliers, the non-Union and import schemes, distance sales of goods before 1 July 2021, the place of supply before 2010, and the presumptions of a fixed land line, SIM card or decoder.
+
+The rules are held with their periods of validity and their sources in `malta_compliance/vat/oss_rules.py`; the place of supply and the threshold are computed in `malta_compliance/vat/place.py`, the return in `malta_compliance/vat/oss.py`. The three modules import no Frappe.
+
 ### Capital allowances
 
 ERPNext's asset module computes the Maltese tax depreciation for assets of the categories `CA 01` to `CA 18` (the Schedule to S.L. 123.01), `CA IP` (intellectual property, ITA art. 14(1)(m)) and `CA IB` (industrial buildings and structures); `CA Land` carries no allowance. The legal basis, with citations and the points no source settles, is in [docs/capital-allowances.md](docs/capital-allowances.md). `setup_company` creates the categories, their accounts and one fixed-asset Item per category.
@@ -109,7 +124,7 @@ The rules are held in `malta_compliance/tax/rules.py` with their periods of vali
 
 ### Law check and tests
 
-`tools/law_check.py` compares the consolidated texts on legislation.mt behind the three rule registers with `malta_compliance/assets/law_versions.json`; the workflow `.github/workflows/law-check.yml` runs it monthly and opens an issue on a change. The Class 2 tables of MTCA and the Budget speeches are reviewed by hand once a year.
+`tools/law_check.py` compares the consolidated texts on legislation.mt behind the rule registers with `malta_compliance/assets/law_versions.json`; the workflow `.github/workflows/law-check.yml` runs it monthly and opens an issue on a change. The Class 2 tables of MTCA, the Budget speeches, and the EU texts and Commission guidance behind `malta_compliance/vat/oss_rules.py` are reviewed by hand once a year.
 
 Tests, on a test site with ERPNext and the setup wizard completed:
 
@@ -122,9 +137,11 @@ bench --site <test site> run-tests --module malta_compliance.tests.test_desk
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_return
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_articles_11_12
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_registration
+bench --site <test site> run-tests --module malta_compliance.tests.test_oss
+bench --site <test site> run-tests --module malta_compliance.tests.test_oss_books
 ```
 
-`test_tax_rules`, `test_vat_return` and `test_vat_articles_11_12` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12`.
+`test_tax_rules`, `test_vat_return`, `test_vat_articles_11_12` and `test_oss` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12 malta_compliance.tests.test_oss`.
 
 ### Installation
 

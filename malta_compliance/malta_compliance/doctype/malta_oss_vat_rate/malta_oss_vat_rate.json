@@ -1,0 +1,98 @@
+{
+ "actions": [],
+ "autoname": "format:{member_state}-{valid_from}",
+ "creation": "2026-11-29 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "member_state",
+  "valid_from",
+  "valid_to",
+  "column_break_rates",
+  "standard_rate",
+  "reduced_rates",
+  "source"
+ ],
+ "fields": [
+  {
+   "description": "VAT code of the Member State of consumption: EL for Greece, otherwise the ISO country code.",
+   "fieldname": "member_state",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Member State",
+   "length": 2,
+   "reqd": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Valid From",
+   "reqd": 1
+  },
+  {
+   "description": "Empty: still in force.",
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Valid To"
+  },
+  {
+   "fieldname": "column_break_rates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "standard_rate",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Standard Rate",
+   "precision": "2",
+   "reqd": 1
+  },
+  {
+   "description": "The reduced, super-reduced and parking rates in percent, separated by commas.",
+   "fieldname": "reduced_rates",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Reduced Rates"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "Source"
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-29 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Malta Compliance",
+ "name": "Malta OSS VAT Rate",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "sort_field": "member_state",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "member_state",
+ "track_changes": 1
+}

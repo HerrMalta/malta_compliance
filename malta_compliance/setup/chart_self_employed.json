@@ -46,6 +46,7 @@
 				"account_number": "2200",
 				"Output VAT Malta": {"account_number": "2210", "account_type": "Tax"},
 				"Output VAT Reverse Charge": {"account_number": "2220", "account_type": "Tax"},
+				"Output VAT OSS": {"account_number": "2230", "account_type": "Tax"},
 				"VAT Settlement": {"account_number": "2290"}
 			},
 			"Accruals and Other Payables": {
