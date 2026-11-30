@@ -138,8 +138,8 @@ def notes(data: books.ReturnData) -> list[str]:
 	lines.append(
 		_(
 			"VAT of purchases (boxes 6, 7, 13 to 15 and 34 to 38) is the rate times the tax base of each line, "
-			"unrounded until shown, as in the tax accountant's returns; VAT of sales is the VAT as invoiced. "
-			"VAT payable without boxes 40 and 41: {0}, {1}."
+			"rounded to the cent per box; VAT of sales is the VAT as invoiced; subtotals and boxes 17, 26 and 42 "
+			"add the boxes as shown, as on the return form. VAT payable without boxes 40 and 41: {0}, {1}."
 		).format(money(result.tax("26") - result.tax("33")), booked)
 	)
 	lines += result.notes

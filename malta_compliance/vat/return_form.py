@@ -3,9 +3,10 @@ the tax accountant's worksheet with the boxes of the return form, and the amount
 clears the VAT accounts of a period. Imports no Frappe; amounts are cents, positive VAT payable is owed to the
 Commissioner for Revenue and negative VAT payable is an excess credit.
 
-The VAT of purchases, self-charged and deducted, is the rate times the tax base of each line, kept exact and
-rounded only when shown, so that totals and box 17 come from the unrounded values; the VAT of sales is the VAT
-as invoiced. Both reproduce the tax accountant's returns, which differ by cents from the VAT booked per invoice.
+The VAT of purchases, self-charged and deducted, is the rate times the tax base of each line, kept exact within
+its box and rounded to the cent when the box is shown; the VAT of sales is the VAT as invoiced. The subtotals and
+boxes 17, 26 and 42 are the sums of the boxes as shown, as on the return form. Both differ by cents from the VAT
+booked per invoice.
 """
 
 import calendar
@@ -172,7 +173,8 @@ class Invoice:
 
 @dataclass
 class Result:
-	"""amounts: [tax base, exact tax amount] per line key. entries: the invoices of each line with their tax base
+	"""amounts: [tax base, tax amount] per line key, the tax amount exact on a box or sub-line and in whole cents on a
+	subtotal and on boxes 17, 26 and 42. entries: the invoices of each line with their tax base
 	and booked VAT, on the sub-line where one receives them. outside: invoices of the category without a return
 	box; unknown: invoices without a category of the return. booked: the VAT payable of the counted invoices as
 	booked, which the VAT accounts hold."""
@@ -270,8 +272,9 @@ def compute(
 			if sub_key:
 				enter(sub_key, invoice, tax, booked, listed=True)
 
+	# The form adds its boxes as entered, in whole cents: box 8 is box 6 plus box 7 as shown.
 	for key, members in SUBTOTALS.items():
-		amounts[key] = [sum(amounts[m][0] for m in members), sum(amounts[m][1] for m in members)]
+		amounts[key] = [sum(amounts[m][0] for m in members), sum(shown(amounts[m][1]) for m in members)]
 	amounts["17"] = [amounts["5"][0] - amounts["12"][0], amounts["5"][1] - amounts["12"][1]]
 	amounts["26"] = [0, amounts["17"][1] + amounts["22"][1]]
 	amounts["40"] = [0, adjustment_vat_department]

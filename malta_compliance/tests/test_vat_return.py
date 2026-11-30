@@ -347,7 +347,8 @@ class TestCategoriesOfEveryLine(unittest.TestCase):
 
 
 class TestRounding(unittest.TestCase):
-	"""Purchase VAT is the rate times the tax base of a line, unrounded until shown; sales VAT is as invoiced."""
+	"""Purchase VAT is the rate times the tax base of a line, exact within its box and rounded when shown; sales
+	VAT is as invoiced; subtotals and boxes 17, 26 and 42 add the boxes as shown."""
 
 	def test_purchase_vat_from_the_box_total(self):
 		# Three invoices of 10.03 at 18%: 1.81 booked on each, 5.4162 on the total.
@@ -365,23 +366,45 @@ class TestRounding(unittest.TestCase):
 		self.assertEqual(r.tax("17"), 0)
 		self.assertEqual(r.booked, 0)
 
-	def test_totals_from_unrounded_lines(self):
+	def test_subtotals_from_the_boxes_as_shown(self):
+		# 1.8054 in boxes 6 and 7 each: shown 1.81 + 1.81 = 3.62, not 3.6108.
 		r = compute(
 			[purchase(EU_SERVICES, 1_003, 181, 181, (18, 18)), purchase(NON_EU, 1_003, 181, 181, (18, 18))]
 		)
 		self.assertEqual((r.tax("3"), r.tax("4")), (181, 181))
-		self.assertEqual(r.tax("5"), 361)
-		self.assertEqual(r.tax("12"), 361)
+		self.assertEqual(r.tax("5"), 362)
+		self.assertEqual(r.tax("12"), 362)
+		self.assertEqual(r.tax("17"), 0)
 
-	def test_box_17_from_unrounded_lines(self):
+	def test_box_17_from_the_boxes_as_shown(self):
+		# Box 6 holds both invoices, 3.6108 shown 3.61; box 13a one, 1.81; box 17 is 3.61 - 1.81.
 		r = compute(
 			[purchase(PRIVATE, 1_003, 181, 0, (18, 18)), purchase(EU_SERVICES, 1_003, 181, 181, (18, 18))]
 		)
 		self.assertEqual(r.tax("5"), 361)
 		self.assertEqual(r.tax("12"), 181)
-		self.assertEqual(r.tax("17"), 181)
-		self.assertEqual(r.tax("42"), 181)
+		self.assertEqual(r.tax("17"), 180)
+		self.assertEqual(r.tax("26"), 180)
+		self.assertEqual(r.tax("42"), 180)
 		self.assertEqual(r.booked, 181)
+
+	def test_box_42_from_the_boxes_as_shown(self):
+		# Box 17 is 3.61 - 1.81 = 1.80 and box 42 1.80 - 18.00 = -16.20; the exact values give -16.1946, shown
+		# -16.19, which is the VAT booked per invoice.
+		r = compute(
+			[
+				purchase(PRIVATE, 1_003, 181, 0, (18, 18)),
+				purchase(EU_CAPITAL, 1_003, 181, 181, (18, 18)),
+				purchase(OVERHEADS, 10_000, input_vat=1_800),
+			]
+		)
+		self.assertEqual(r.tax("5"), 361)
+		self.assertEqual(r.tax("12"), 181)
+		self.assertEqual(r.tax("17"), 180)
+		self.assertEqual(r.tax("33"), 1_800)
+		self.assertEqual(r.tax("42"), -1_620)
+		self.assertEqual(r.tax("payable"), -1_620)
+		self.assertEqual(r.booked, -1_619)
 
 	def test_sales_vat_as_invoiced(self):
 		r = compute([sale(MALTA_18, 10_000, 1_803, 18)])
