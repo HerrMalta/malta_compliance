@@ -10,3 +10,4 @@ malta_compliance.patches.v0_5.vat_return
 malta_compliance.patches.v0_5.vat_categories
 malta_compliance.patches.v0_5.vat_registrations
 malta_compliance.patches.v0_5.oss
+malta_compliance.patches.v0_5.recapitulative_statement

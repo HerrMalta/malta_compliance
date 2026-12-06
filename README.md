@@ -1,10 +1,10 @@
 ### Malta Compliance
 
-Malta tax helpers for ERPNext: VAT return, One Stop Shop, income tax, provisional tax and social security contributions (SSC)
+Malta tax helpers for ERPNext: VAT return, recapitulative statement, One Stop Shop, income tax, provisional tax and social security contributions (SSC)
 
 ### Desk
 
-The entry "Malta Compliance" on ERPNext's rail, the column of module icons at the left of the desk, opens the sidebar "Malta Compliance" with Malta Taxpayer, Malta Tax Year, Malta VAT Registration, Malta OSS VAT Rate and the ten reports. The Dock record `malta_compliance/dock/malta_compliance/malta_compliance.json` mounts the entry on ERPNext's rail; Frappe shows no apps-screen tile for a mounted app. The icons of the entry and of the sidebar header are in `malta_compliance/public/icons/module-icons.svg`.
+The entry "Malta Compliance" on ERPNext's rail, the column of module icons at the left of the desk, opens the sidebar "Malta Compliance" with Malta Taxpayer, Malta Tax Year, Malta VAT Registration, Malta OSS VAT Rate, Malta Recapitulative Entry and the eleven reports. The Dock record `malta_compliance/dock/malta_compliance/malta_compliance.json` mounts the entry on ERPNext's rail; Frappe shows no apps-screen tile for a mounted app. The icons of the entry and of the sidebar header are in `malta_compliance/public/icons/module-icons.svg`.
 
 ### Company setup for a self-employed individual
 
@@ -12,7 +12,7 @@ The entry "Malta Compliance" on ERPNext's rail, the column of module icons at th
 
 - a chart of accounts (`setup/chart_self_employed.json`) with revenue split by place of supply, expense categories, VAT accounts, capital allowances, and owner capital and drawings;
 - the tax categories of the Maltese VAT return (section "VAT categories") and of the registrations under Articles 11 and 12, for a registration under Article 10 the sales and purchase tax templates of the return, for a registration under Article 12 the purchase tax templates of its categories, the sales templates of the Union scheme (`setup/vat.py`), and the record "Malta VAT Registration" of the company; a company under Article 11 receives only the templates of the Union scheme and books purchases gross;
-- bank accounts, company address, fiscal years, default accounts, a service item, the Sales Invoice field "Original Invoice No" for invoices issued outside ERPNext, and the fields of the place of supply (section "Place of supply and One Stop Shop").
+- bank accounts, company address, fiscal years, default accounts, a service item, the Sales Invoice field "Original Invoice No" for invoices issued outside ERPNext, the fields of the place of supply (section "Place of supply and One Stop Shop") and the Sales Invoice field "Triangular Trade" (section "Recapitulative statement").
 
 The function is idempotent and takes all personal data as arguments:
 
@@ -30,7 +30,7 @@ The report "VAT Return Malta" computes the VAT return of a registration under Ar
 - **Amounts**: the tax base is the net total in company currency. The VAT of purchases, self-charged (boxes 6 and 7) and deducted (boxes 13 to 15 and 34 to 38), is the rate times the tax base of each line, exact within its box and rounded to the cent when the box is shown (the rate of the invoices' VAT rows, or of the category's tax template for rows holding an amount); the VAT of sales (boxes 23 to 24) is the amount of the tax rows as invoiced. The subtotals and boxes 17, 26 and 42 add the boxes as shown, in whole cents, as the return form does (box 8 is box 6 plus box 7 as shown). The note under the report gives the VAT payable of the invoices as booked on the VAT accounts 1310, 1320, 2210 and 2220; it differs by cents from the computed one. Box 42 is box 26 plus box 40 less boxes 39 and 41; Tax Payable is box 42 less the Excess Credit B/F, and Excess Credit is the negative of Tax Payable when it is below zero. Boxes 40 and 41 and the credit brought forward are filters of the report.
 - **Checks**, in the note under the report: invoices without a VAT category of the return, drafts dated in the period, tax rows not counted as VAT, entries on the VAT accounts not explained by the counted invoices, and the settlement entry of the period. "Show Invoices" lists each invoice under its line.
 - **Settlement**: "Create VAT Settlement" (Accounts Manager) creates a draft Journal Entry dated the last day of the period. It clears the period's movements of 1310, 1320, 2210 and 2220 against 2290 VAT Settlement at the VAT payable as filed in box 42, with a difference of at most 0.10 to the books on the Round Off account of the company; 3230 holds the VAT on private acquisitions and is not cleared. The entry carries the period in the Journal Entry fields "VAT Return From" and "VAT Return To"; the report names it and reports a later change of the period's invoices. A period with drafts, invoices without a category of the return, unexplained entries on the VAT accounts or an existing settlement entry is not settled. Refunds and payments are booked on 2290 from the bank statement. Scripts call `malta_compliance.vat.settlement.create_settlement`.
-- **Not covered**: the recapitulative statement, partial deduction (a purchase used partly for the business, partial exemption), the customer's self-charge under a direction of the Commissioner, and settlement entries with adjustments of boxes 40 and 41.
+- **Not covered**: partial deduction (a purchase used partly for the business, partial exemption), the customer's self-charge under a direction of the Commissioner, and settlement entries with adjustments of boxes 40 and 41.
 
 The lines, the totals and the settlement amounts are computed in `malta_compliance/vat/return_form.py`, which imports no Frappe.
 
@@ -64,6 +64,18 @@ Every invoice carries one tax category; a category enters its boxes with the net
 
 - **VAT not deductible**: self-charged VAT on purchases whose VAT is not input tax (VAT Act, Tenth Schedule, item 3: tobacco, alcohol, works of art, motor vehicles, vessels and aircraft with their upkeep, entertainment and hospitality) or which serve exempt supplies without credit (item 5(2)) is in box 3/6 or 4/7 only. The template books it on 5960 Non-recoverable VAT; for a fixed asset the row is booked on the fixed asset account of the asset, and the Asset's purchase amount is the net amount plus that VAT. Goods acquired for private use, and services of box 4 for private use, hold the VAT on 3230 VAT on Private EU Acquisitions.
 - **Imports** from outside the EU enter boxes 27 to 32 with the import VAT paid at customs, in the categories of those boxes.
+
+### Recapitulative statement
+
+The report "Recapitulative Statement Malta" lists the intra-Community supplies of goods and the services whose VAT the customer in another Member State pays, for a calendar quarter or month, as the MTCA portal takes them, and writes its upload files. The legal basis, with citations, the periods of the rules and the points no source settles, is in [docs/recapitulative-statement.md](docs/recapitulative-statement.md).
+
+- **Sales**: the submitted Sales Invoices with the category "VAT Box 1 EU business customer liable" (until 2024 also "VAT Art 11 Box 2 Services EU business customer liable") and those with the Sales Invoice field "Triangular Trade", without opening invoices. Each item enters the goods or the services by its field "Malta Supply Kind"; the customer's VAT number is the field "Tax Id" of the invoice, else of the customer. A credit note reduces the line in the period of its date.
+- **Malta Recapitulative Entry**: a submitted record for a supply without a Sales Invoice: a transfer of own goods to another Member State, under the company's VAT number there with the value of the goods, or goods dispatched under call-off stock arrangements, with the VAT number of the intended customer.
+- **Report**: filters Company, Year, Period (Q1 to Q4 or a month) and Show Invoices. One line per Member State, triangular trade and VAT number with the name and the value of the goods and of the services, the total line of the portal, and the call-off stock. A line without a valid VAT number of a Member State, or below zero after credit notes, is marked with the reason and left out of the upload files. The note gives the due date (the 15th day of the following month), whether a quarterly statement is allowed (goods of at most 50,000 in the quarter and in each of the four preceding quarters), the registrations, drafts and the penalty for a late statement. Print and PDF follow the MTCA printout (`recapitulative_statement_malta.html`).
+- **Upload files**: "Download" > "Pipe File" or "XML File" writes the lines accepted by the portal in the format of MTCA's file guidelines, for "Load File" on the portal while the declaration has no lines. Scripts call `malta_compliance.vat.recap_books.download` (company, year, period, `file_format` `pipe` or `xml`).
+- **Not covered**: statements before 2010, services exempt in the Member State in which they are taxable, a date of supply other than the posting date, and corrections of a submitted statement.
+
+The rules are held with their periods of validity and their sources in `malta_compliance/vat/recap_rules.py`; the lines, the threshold and the files are computed in `malta_compliance/vat/recap.py`. Both modules import no Frappe.
 
 ### VAT registrations under Articles 11 and 12
 
@@ -139,9 +151,11 @@ bench --site <test site> run-tests --module malta_compliance.tests.test_vat_arti
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_registration
 bench --site <test site> run-tests --module malta_compliance.tests.test_oss
 bench --site <test site> run-tests --module malta_compliance.tests.test_oss_books
+bench --site <test site> run-tests --module malta_compliance.tests.test_recap
+bench --site <test site> run-tests --module malta_compliance.tests.test_recap_books
 ```
 
-`test_tax_rules`, `test_vat_return`, `test_vat_articles_11_12` and `test_oss` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12 malta_compliance.tests.test_oss`.
+`test_tax_rules`, `test_vat_return`, `test_vat_articles_11_12`, `test_oss` and `test_recap` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12 malta_compliance.tests.test_oss malta_compliance.tests.test_recap`.
 
 ### Installation
 

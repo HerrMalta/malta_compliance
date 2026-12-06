@@ -1,0 +1,152 @@
+{
+ "actions": [],
+ "autoname": "format:MC-RS-{#####}",
+ "creation": "2026-12-06 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "posting_date",
+  "entry_type",
+  "column_break_party",
+  "vat_number",
+  "party_name",
+  "section_values",
+  "goods_value",
+  "replaced_vat_number",
+  "column_break_description",
+  "description",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "description": "Transfer of own goods: the date on which the VAT became chargeable, the date of the invoice issued for the transfer or, without one, the 15th day of the month following the dispatch. Call-off stock: the date of the dispatch, or of the change of the intended customer.",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Date",
+   "reqd": 1
+  },
+  {
+   "description": "Transfer of own goods: goods of the company dispatched to itself in another Member State (VAT Act, Fifth Schedule, Part One, item 3(4)). Call-off stock: goods dispatched to a warehouse in another Member State for a known customer who takes them later (Second Schedule, item 17A).",
+   "fieldname": "entry_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Entry Type",
+   "options": "Transfer of own goods\nCall-off stock",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_party",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "With the country prefix (EL for Greece, XI for Northern Ireland). Transfer of own goods: the company's own VAT number in the Member State of arrival. Call-off stock: the number of the customer the goods are intended for.",
+   "fieldname": "vat_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "VAT Number",
+   "length": 20,
+   "reqd": 1
+  },
+  {
+   "description": "Name shown in the statement; empty: the company.",
+   "fieldname": "party_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "length": 60
+  },
+  {
+   "fieldname": "section_values",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval:doc.entry_type=='Transfer of own goods'",
+   "description": "Value of the goods excluding VAT: the purchase price of the goods or of similar goods or, without one, their cost at the time of the transfer (VAT Act, Seventh Schedule, item 6(1)).",
+   "fieldname": "goods_value",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Goods Value (EUR)",
+   "mandatory_depends_on": "eval:doc.entry_type=='Transfer of own goods'"
+  },
+  {
+   "depends_on": "eval:doc.entry_type=='Call-off stock'",
+   "description": "When the intended customer changes: the VAT number of the customer reported before (S.L. 406.14, reg. 3(4)).",
+   "fieldname": "replaced_vat_number",
+   "fieldtype": "Data",
+   "label": "Replaced VAT Number",
+   "length": 20
+  },
+  {
+   "fieldname": "column_break_description",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The goods, their quantity and the documents of the dispatch.",
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Malta Recapitulative Entry",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-06 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Malta Compliance",
+ "name": "Malta Recapitulative Entry",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "posting_date",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "vat_number",
+ "track_changes": 1
+}

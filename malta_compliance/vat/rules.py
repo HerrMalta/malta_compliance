@@ -217,10 +217,14 @@ VAT_INTEREST = (
 # Dates before 2008 are not covered: the amounts were in Maltese liri and their maximum dates from Act XIII of 2005.
 LATE_DECLARATION = (
 	LatePenalty(
-		date(2008, 1, 1), date(2023, 4, 3), 23, 580, "VAT Act art. 38(2) (L.N. 426 of 2007, L.N. 105 of 2008)"
+		date(2008, 1, 1), date(2008, 12, 31), 23, 580, "VAT Act art. 38(2) (L.N. 426 of 2007, L.N. 105 of 2008)"
 	),
 	LatePenalty(
-		date(2023, 4, 4), None, 10, 120, "VAT Act art. 38(2)(a) (Act XII of 2023, Act XXXVIII of 2024)"
+		date(2009, 1, 1),
+		None,
+		10,
+		120,
+		"VAT Act art. 38(2) (Act II of 2009, art. 43); art. 38(2)(a) (Act XII of 2023, Act XXXVIII of 2024)",
 	),
 )
 

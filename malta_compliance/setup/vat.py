@@ -2,9 +2,9 @@
 registration under Article 10 or the purchase tax templates of a registration under Article 12, the sales templates
 of the Union scheme, the record "Malta VAT Registration" of a company, the Journal Entry fields of the VAT
 settlement (vat/settlement.py) and the fields of the place of supply (docs/oss.md): the kind of supply of an Item
-and of a Sales Invoice Item, and on a Sales Invoice the dispatch of goods from Malta and the evidence of the
-customer's location. An Article 11 company charges no VAT and books purchases gross, so its own categories have no
-templates, except those of the Union scheme."""
+and of a Sales Invoice Item, and on a Sales Invoice the dispatch of goods from Malta, the evidence of the
+customer's location and the triangular trade of the recapitulative statement. An Article 11 company charges no VAT
+and books purchases gross, so its own categories have no templates, except those of the Union scheme."""
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -27,6 +27,7 @@ from malta_compliance.vat.return_form import LINE
 SUPPLY_KIND_FIELD = "mc_supply_kind"
 DISPATCHED_FIELD = "mc_dispatched_from_malta"
 EVIDENCE_FIELD = "mc_location_evidence"
+TRIANGULAR_FIELD = "mc_triangular_trade"
 # Options of the kind of supply, with an empty first option.
 KIND_OPTIONS = "\n".join(("", *oss_rules.KINDS))
 SUPPLY_KIND_DESCRIPTION = (
@@ -104,6 +105,15 @@ CUSTOM_FIELDS = {
 			"allow_on_submit": 1,
 			"description": "For telecommunications, broadcasting or electronic services to a consumer: two items naming "
 			"the same country, or one item from a third party (Regulation (EU) No 282/2011, art. 24b and 24f).",
+		},
+		{
+			"fieldname": TRIANGULAR_FIELD,
+			"label": "Triangular Trade",
+			"fieldtype": "Check",
+			"insert_after": EVIDENCE_FIELD,
+			"description": "Goods acquired from a supplier in another Member State and transported from there directly "
+			"to this customer in a third Member State, who is designated as liable for the VAT (VAT Act, Third "
+			"Schedule, Part Three, item 2(2)). The recapitulative statement lists them with Triangular Trade YES.",
 		},
 	],
 }

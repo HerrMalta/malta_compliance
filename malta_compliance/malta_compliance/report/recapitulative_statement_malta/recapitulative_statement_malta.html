@@ -1,0 +1,88 @@
+{%
+	const rows = (original_data || data).filter((row) => row.kind);
+	const head = rows.length ? rows[0] : {};
+	const amount = (value) => (value === null || value === undefined ? "" : format_number(value, null, 2));
+	const lines = rows.filter((row) => row.kind === "line" || row.kind === "supply" || row.kind === "total");
+	const call_offs = rows.filter((row) => row.kind === "call_off");
+%}
+<style>
+	.mc-recap { width: 100%; border-collapse: collapse; font-size: 10px; }
+	.mc-recap th, .mc-recap td { padding: 3px 6px; border: none; vertical-align: top; }
+	.mc-recap .mc-number { text-align: right; white-space: nowrap; width: 12%; }
+	.mc-recap .mc-columns th { font-weight: bold; border-bottom: 1px solid #000; text-align: left; }
+	.mc-recap .mc-columns th.mc-number { text-align: right; }
+	.mc-recap .mc-total td { font-weight: bold; border-top: 1px solid #000; }
+	.mc-recap .mc-supply td { color: #555; font-size: 9px; }
+	.mc-recap .mc-supply td:first-child { padding-left: 20px; }
+	.mc-recap .mc-remark { color: #a00; font-size: 9px; }
+	.mc-recap-head { width: 100%; font-size: 11px; margin-bottom: 14px; }
+	.mc-recap-head td { padding: 1px 6px 1px 0; vertical-align: top; }
+	.mc-recap-title { font-size: 16px; text-align: right; }
+	.mc-recap-section { font-weight: bold; font-size: 11px; margin: 14px 0 4px; }
+</style>
+<table class="mc-recap-head">
+	<tr>
+		<td><b>{%= filters.company %}{% if (head.company_vat) { %} [{%= head.company_vat %}]{% } %}</b></td>
+		<td class="mc-recap-title">{%= __("Recapitulative Statement") %}</td>
+	</tr>
+	<tr><td>{%= __("For Period") %}: {%= head.period_label || "" %}</td><td></td></tr>
+	<tr><td>{%= __("Submission Basis") %}: {%= head.basis || "" %}</td><td></td></tr>
+	<tr><td>{%= __("Due Date") %}: {%= head.due ? frappe.datetime.str_to_user(head.due) : "" %}</td><td></td></tr>
+</table>
+<table class="mc-recap">
+	<thead>
+		<tr class="mc-columns">
+			<th>{%= __("Country") %}</th>
+			<th>{%= __("Triangular Trade") %}</th>
+			<th>{%= __("VAT Number") %}</th>
+			<th>{%= __("Name and Surname") %}</th>
+			<th class="mc-number">{%= __("Goods (EUR)") %}</th>
+			<th class="mc-number">{%= __("Services (EUR)") %}</th>
+		</tr>
+	</thead>
+	<tbody>
+		{% for (const row of lines) { %}
+		<tr class="mc-{%= row.kind %}">
+			{% if (row.kind === "supply") { %}
+			<td colspan="3">{%= frappe.datetime.str_to_user(row.posting_date) %}   {%= row.voucher_no %}</td>
+			<td>{%= row.name || "" %}</td>
+			{% } else if (row.kind === "total") { %}
+			<td colspan="3">{%= row.country %}</td>
+			<td style="text-align: right;">{%= row.name %}</td>
+			{% } else { %}
+			<td>{%= row.country || "" %}</td>
+			<td>{%= row.triangular || "" %}</td>
+			<td>{%= row.vat_number || "" %}</td>
+			<td>{%= row.name || "" %}{% if (row.remark) { %}<div class="mc-remark">{%= __("Not in the upload file") %}: {%= row.remark %}</div>{% } %}</td>
+			{% } %}
+			<td class="mc-number">{%= amount(row.goods) %}</td>
+			<td class="mc-number">{%= amount(row.services) %}</td>
+		</tr>
+		{% } %}
+	</tbody>
+</table>
+{% if (call_offs.length) { %}
+<div class="mc-recap-section">{%= __("Call-off stock") %}</div>
+<table class="mc-recap">
+	<thead>
+		<tr class="mc-columns">
+			<th>{%= __("Country") %}</th>
+			<th>{%= __("VAT Number") %}</th>
+			<th>{%= __("Name and Surname") %}</th>
+			<th>{%= __("Date") %}</th>
+			<th></th>
+		</tr>
+	</thead>
+	<tbody>
+		{% for (const row of call_offs) { %}
+		<tr>
+			<td>{%= row.country || "" %}</td>
+			<td>{%= row.vat_number || "" %}</td>
+			<td>{%= row.name || "" %}</td>
+			<td>{%= frappe.datetime.str_to_user(row.posting_date) %}</td>
+			<td>{%= row.remark || "" %}</td>
+		</tr>
+		{% } %}
+	</tbody>
+</table>
+{% } %}

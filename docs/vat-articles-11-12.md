@@ -109,7 +109,7 @@ The report "VAT Article 12 Malta" lists the purchases of a calendar year as in t
 | Registration for services received | from 2010-01-01 | art. 12(3), Act II of 2009 |
 | Registration for services supplied in another Member State | from 2025-01-01 | art. 12(3a), Act XXXVIII of 2024 |
 | Interest for each month or part of a month | 1% until 2013; 0.54% from 2014-01-01; 0.33% from 2020-01-01; 0.6% on tax payable from 2022-09-01 | art. 21(4); S.L. 406.19 |
-| Penalty for a late declaration | 23 euro a month, at most 580, from 2008-01-01; 10 euro a month, at most 120, from 2023-04-04 | art. 38(2); Act XII of 2023 |
+| Penalty for a late declaration | 23 euro a month, at most 580, from 2008-01-01; 10 euro a month, at most 120, from 2009-01-01 | art. 38(2); Act II of 2009, art. 43, in force from 2009-01-01; restated by Act XII of 2023 |
 
 ## Readings
 

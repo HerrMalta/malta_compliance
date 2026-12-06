@@ -1,6 +1,6 @@
 """Integration tests of the desk entry on a test site: the Dock record of the app mounted on ERPNext's rail, the
 icons named by that record and by the sidebar "Malta Compliance", and the VAT reports and the records Malta VAT
-Registration and Malta OSS VAT Rate in that sidebar. Read-only; runs after the app is installed.
+Registration, Malta OSS VAT Rate and Malta Recapitulative Entry in that sidebar. Read-only; runs after the app is installed.
 
 Run: bench --site <test site> run-tests --module malta_compliance.tests.test_desk
 """
@@ -37,6 +37,7 @@ class TestDesk(unittest.TestCase):
 		reports = [row.link_to for row in items if row.link_type == "Report"]
 		for report in (
 			"VAT Return Malta",
+			"Recapitulative Statement Malta",
 			"VAT Declaration Article 11 Malta",
 			"VAT Article 12 Malta",
 			"OSS Return Malta",
@@ -47,6 +48,7 @@ class TestDesk(unittest.TestCase):
 		doctypes = [row.link_to for row in items if row.link_type == "DocType"]
 		self.assertIn("Malta VAT Registration", doctypes)
 		self.assertIn("Malta OSS VAT Rate", doctypes)
+		self.assertIn("Malta Recapitulative Entry", doctypes)
 
 	def test_icons_in_sprite(self):
 		self.assertIn(ICON_HOOK, frappe.get_hooks("app_include_icons", app_name="malta_compliance"))

@@ -140,9 +140,11 @@ class TestRules(unittest.TestCase):
 		self.assertEqual(str(rules.interest(date(2019, 12, 31)).percent), "0.54")
 		self.assertEqual(str(rules.interest(date(2022, 8, 31)).percent), "0.33")
 		self.assertEqual(str(rules.interest(date(2022, 9, 1)).percent), "0.6")
-		early, late = rules.late_declaration(date(2023, 4, 3)), rules.late_declaration(date(2023, 4, 4))
+		early, late = rules.late_declaration(date(2008, 12, 31)), rules.late_declaration(date(2009, 1, 1))
 		self.assertEqual((early.per_month, early.maximum), (23, 580))
 		self.assertEqual((late.per_month, late.maximum), (10, 120))
+		self.assertEqual(rules.late_declaration(date(2023, 4, 3)), late)
+		self.assertEqual(rules.late_declaration(date(2026, 3, 15)), late)
 		with self.assertRaises(rules.NotCovered):
 			rules.late_declaration(date(2007, 12, 31))
 
