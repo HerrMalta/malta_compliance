@@ -173,11 +173,10 @@ class TestRecapBooks(unittest.TestCase):
 		_columns, rows, message = self.report()
 		lines = [row for row in rows if row["kind"] == "line"]
 		self.assertEqual(
-			[(row["full_vat_number"], row["triangular"], row["goods"], row["services"]) for row in lines],
+			[(row["vat_number"], row["triangular"], row["goods"], row["services"]) for row in lines],
 			[("ATU99999999", "YES", 700.0, 0.0), ("DE999999999", "NO", 400.0, 900.0), ("IT99999999999", "NO", 1500.0, 0.0)],
 		)
 		self.assertEqual([row["country"] for row in lines], ["AUSTRIA", "GERMANY", "ITALY"])
-		self.assertEqual(lines[1]["vat_number"], "999999999")
 		total = next(row for row in rows if row["kind"] == "total")
 		self.assertEqual((total["goods"], total["services"]), (2600.0, 900.0))
 		self.assertEqual([row["voucher_no"] for row in rows if row["kind"] == "call_off"], [self.call_off])

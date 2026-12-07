@@ -52,7 +52,7 @@
 		}
 		const escape = frappe.utils.escape_html;
 		const items = left_out
-			.map((row) => `<li>${escape(row.full_vat_number || row.name || "")}: ${escape(row.remark)}</li>`)
+			.map((row) => `<li>${escape(row.vat_number || row.name || "")}: ${escape(row.remark)}</li>`)
 			.join("");
 		frappe.confirm(
 			`${__("These lines are not in the upload file:")}<ul>${items}</ul>${__("Download the file without them?")}`,

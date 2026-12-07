@@ -51,7 +51,7 @@ The portal holds one line per Member State, triangular trade and VAT number with
 
 ## Portal and upload files
 
-The statement is submitted through the web portal (art. 30(2); S.L. 406.14 reg. 5). Lines are entered one by one or loaded from a file with "Load File" while the declaration has no lines; "Confirm Declaration" submits it and issues an acknowledgement with a reference number (flyer). A submitted statement is changed through "Declaration Amendment" before its due date and through "Declaration Correction" after it (flyer).
+The statement is submitted through the web portal (art. 30(2); S.L. 406.14 reg. 5). Lines are entered one by one, each with the whole VAT number of the customer including its country prefix, or loaded from a file with "Load File" while the declaration has no lines; "Confirm Declaration" submits it and issues an acknowledgement with a reference number (flyer). A submitted statement is changed through "Declaration Amendment" before its due date and through "Declaration Correction" after it (flyer).
 
 The file guidelines accept a pipe-delimited file, a comma-delimited file and an XML file:
 
@@ -69,7 +69,7 @@ Lines end with CRLF. "The same Country, Triangular Trade and VAT Number cannot e
 
 - **Sales**: the submitted Sales Invoices of the period with the tax category "VAT Box 1 EU business customer liable" (2010 to 2024 also "VAT Art 11 Box 2 Services EU business customer liable"), and those with the Sales Invoice field "Triangular Trade". Opening invoices are left out. The amounts are the net amounts of the items in company currency, split into goods and services by the field "Malta Supply Kind" of each item; the customer's number is the field "Tax Id" of the invoice, else of the customer.
 - **Malta Recapitulative Entry**: a submitted record for a transfer of own goods (the company's own VAT number in the Member State of arrival and the value of the goods) or for call-off stock (the number of the intended customer, and the number it replaces after a change).
-- **Report "Recapitulative Statement Malta"**: filters Company, Year, Period (a quarter or a month) and Show Invoices. The lines as on the portal, the total line, the call-off stock, and per line the reason when it is not in the upload file. The note under the report gives the due date, whether a quarterly statement is allowed, the registrations, drafts, sales of categories not listed on their date, and the penalty for a late statement. "Download" offers the pipe-delimited file and the XML file of the lines accepted by the portal.
+- **Report "Recapitulative Statement Malta"**: filters Company, Year, Period (a quarter or a month) and Show Invoices. The lines as on the portal, each with the whole VAT number including its prefix, the total line, the call-off stock, and per line the reason when it is not in the upload file. The note under the report gives the due date, whether a quarterly statement is allowed, the registrations, drafts, sales of categories not listed on their date, and the penalty for a late statement. "Download" offers the pipe-delimited file and the XML file of the lines accepted by the portal.
 - **Rules**: `malta_compliance/vat/recap_rules.py` holds the rules with their periods and sources; `malta_compliance/vat/recap.py` computes the lines, the threshold and the files. Both import no Frappe.
 
 ### Periods of the rules

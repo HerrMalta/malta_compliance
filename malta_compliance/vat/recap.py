@@ -57,11 +57,6 @@ class Line:
 	problems: list[str] = field(default_factory=list)
 
 	@property
-	def number(self) -> str:
-		"""The VAT number as the portal shows it, without the prefix."""
-		return self.vat_number[len(self.code) :] if self.code else self.vat_number
-
-	@property
 	def country(self) -> str:
 		return recap_rules.country_name(self.code) if self.code else ""
 

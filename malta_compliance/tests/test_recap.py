@@ -111,7 +111,7 @@ class TestStatement(unittest.TestCase):
 		self.assertEqual([line.vat_number for line in result.lines], ["DE222222222", "FR11111111111"])
 		beta, gamma = result.lines
 		self.assertEqual((beta.goods, beta.services, beta.name), (0, 125050, "Beta AG Berlin"))
-		self.assertEqual((beta.country, beta.number, beta.triangular), ("Germany", "222222222", False))
+		self.assertEqual((beta.country, beta.code, beta.triangular), ("Germany", "DE", False))
 		self.assertEqual((gamma.goods, gamma.services), (40000, 6000))
 		self.assertEqual((result.goods, result.services), (40000, 131050))
 		self.assertEqual(len(result.file_lines), 2)
