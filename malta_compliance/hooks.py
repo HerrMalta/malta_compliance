@@ -272,6 +272,7 @@ app_include_icons = ["/assets/malta_compliance/icons/module-icons.svg"]
 after_install = [
 	"malta_compliance.setup.capital_allowances.after_install",
 	"malta_compliance.setup.vat.after_install",
+	"malta_compliance.setup.tax.after_install",
 ]
 
 # Capital allowances (docs/capital-allowances.md)

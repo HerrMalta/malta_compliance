@@ -77,8 +77,9 @@ class MaltaTaxYear(Document):
 	@frappe.whitelist()
 	def fetch_payments(self) -> int:
 		"""Appends the payments booked in the basis year on the accounts 3210 and 3220 of the listed companies,
-		unless a Malta Tax Year lists them already, and returns the number of rows added. Each new row receives its
-		kind by account and amount (tax/taxpayer.py, classify); a kind can be changed afterwards."""
+		unless a Malta Tax Year lists them already, and returns the number of rows added. Each new row takes the kind
+		named on its Journal Entry, else one by account and amount (tax/taxpayer.py, classify); a kind can be changed
+		afterwards."""
 		self.check_permission("write")
 		taxpayer_record.clear_cache()
 		year = int(self.basis_year)
@@ -100,6 +101,7 @@ class MaltaTaxYear(Document):
 				"payments",
 				{
 					"posting_date": payment.posting_date,
+					"kind": payment.kind,
 					"person": persons[payment.company],
 					"amount": payment.amount,
 					"account": payment.account,

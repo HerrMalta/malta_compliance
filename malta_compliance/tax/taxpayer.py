@@ -170,6 +170,7 @@ def book_payments(persons: dict[str, str], year: int) -> list[dict]:
 		rows.append(
 			{
 				"posting_date": payment.posting_date,
+				"kind": payment.kind,
 				"person": persons[payment.company],
 				"amount": payment.amount,
 				"account": payment.account,

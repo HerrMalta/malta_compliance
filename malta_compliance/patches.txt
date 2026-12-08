@@ -11,3 +11,4 @@ malta_compliance.patches.v0_5.vat_categories
 malta_compliance.patches.v0_5.vat_registrations
 malta_compliance.patches.v0_5.oss
 malta_compliance.patches.v0_5.recapitulative_statement
+malta_compliance.patches.v0_5.tax_payment_kind

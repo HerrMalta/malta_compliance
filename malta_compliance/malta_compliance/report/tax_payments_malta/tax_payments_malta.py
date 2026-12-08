@@ -2,7 +2,9 @@
 Taxpayer listing a company: the balance of the preceding year's tax on the settlement date, the three provisional
 tax instalments and the three Class 2 periods of each self-occupied person, by due date, with the amount paid and
 the amount open. A saved Malta Tax Year of a year takes precedence over the year built from the Malta Taxpayer
-(docs/income-tax.md).
+(docs/income-tax.md). Each row carries the key and the company under which "Record Payment" books it
+(tax/payment.py): provisional tax and the balance of the tax in the report's company, Class 2 in the company of the
+person's trade.
 """
 
 from decimal import Decimal
@@ -39,27 +41,35 @@ def execute(filters=None):
 		frappe.throw(_("The Malta Taxpayer {0} starts after {1}.").format(name, year))
 	lines = [origin(doc)]
 	data = []
+	companies = pay_companies(name, filters.company)
 	previous = tax_year.find(name, year - 1)
 	if previous is not None:
 		row, text = settlement_row(previous)
-		data += [row] if row else []
+		if row:
+			data.append({**row, "pay_key": "settlement", "pay_company": filters.company})
 		lines.append(text)
 	try:
 		pt_rows, pt_text = provisional_tax_malta.compute(doc, today)
 		data += [
-			payment_row(
-				r["due"], _("Provisional tax, {0}").format(r["instalment"].lower()), "", r, "additional_tax"
-			)
-			for r in pt_rows
-			if r.get("due")
+			{
+				**payment_row(
+					r["due"], _("Provisional tax, {0}").format(r["instalment"].lower()), "", r, "additional_tax"
+				),
+				"pay_key": f"pt:{number}",
+				"pay_company": filters.company,
+			}
+			for number, r in enumerate((r for r in pt_rows if r.get("due")), start=1)
 		]
 		lines.append(pt_text)
 		for person in class2_report.persons(doc):
 			rows, text = class2_report.person_rows(doc, person, today)
 			data += [
-				payment_row(r["due"], _("Class 2, {0}").format(r["period"]), r["person"], r, "addition")
-				for r in rows
-				if r.get("due")
+				{
+					**payment_row(r["due"], _("Class 2, {0}").format(r["period"]), r["person"], r, "addition"),
+					"pay_key": f"class2:{person}:{number}",
+					"pay_company": companies.get(person),
+				}
+				for number, r in enumerate((r for r in rows if r.get("due")), start=1)
 			]
 			lines.append(f"{_(person)}: {text}")
 	except rules.NotCovered as e:
@@ -78,6 +88,22 @@ def execute(filters=None):
 		}
 	)
 	return columns(), data, "<br>".join(line for line in lines if line)
+
+
+def pay_companies(taxpayer: str, company: str) -> dict[str, str]:
+	"""Company in which each person's Class 2 payments are booked: the report's company for the person carrying on
+	its trade, else the first company listed for the person in the Malta Taxpayer."""
+	rows = frappe.get_all(
+		"Malta Tax Year Company",
+		filters={"parenttype": taxpayer_record.DOCTYPE, "parent": taxpayer},
+		fields=["company", "person"],
+		order_by="idx",
+	)
+	companies = {}
+	for row in rows:
+		companies.setdefault(row.person, row.company)
+	companies.update({row.person: row.company for row in rows if row.company == company})
+	return companies
 
 
 def origin(doc) -> str:
@@ -146,4 +172,5 @@ def columns() -> list[dict]:
 		{"fieldname": "paid_on", "label": _("Last Payment"), "fieldtype": "Date", "width": 110},
 		{"fieldname": "addition", "label": _("Late Addition"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "open", "label": _("Open"), "fieldtype": "Currency", "width": 130},
+		{"fieldname": "pay", "label": _("Record Payment"), "fieldtype": "Data", "width": 130},
 	]

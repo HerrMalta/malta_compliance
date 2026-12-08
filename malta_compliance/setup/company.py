@@ -1,7 +1,8 @@
 """Sets up an ERPNext company for a self-employed individual in Malta: chart of accounts from
 chart_self_employed.json, bank accounts, company address, fiscal years, default accounts, VAT setup by registration
 article with the record Malta VAT Registration (vat.py), capital allowance categories (capital_allowances.py), a
-service item and the field for the original invoice number on Sales Invoice. Idempotent: an existing company keeps its accounts and receives the accounts of the
+service item, the field for the original invoice number on Sales Invoice and the field of the kind of a tax payment
+(tax.py). Idempotent: an existing company keeps its accounts and receives the accounts of the
 chart it lacks; missing parts are added. Personal data comes in as arguments only.
 
 Run as Administrator, for example:
@@ -15,7 +16,7 @@ import frappe
 from erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts import create_charts
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from malta_compliance.setup import capital_allowances, vat
+from malta_compliance.setup import capital_allowances, tax, vat
 from malta_compliance.setup.vat import account, ensure_registration, setup_vat
 
 CHART_FILE = os.path.join(os.path.dirname(__file__), "chart_self_employed.json")
@@ -91,6 +92,7 @@ def setup_company(
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	capital_allowances.ensure_custom_fields()
 	vat.ensure_custom_fields()
+	tax.ensure_custom_fields()
 	frappe.db.commit()
 	for year in fiscal_years or ():
 		ensure_fiscal_year(int(year))
