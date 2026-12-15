@@ -8,6 +8,7 @@
   "company",
   "column_break_company",
   "activity",
+  "recap_basis",
   "section_registrations",
   "registrations",
   "section_option",
@@ -38,6 +39,14 @@
    "label": "Activity",
    "options": "Supply of goods\nServices with a low value added\nOther activities",
    "reqd": 1
+  },
+  {
+   "default": "Quarterly when allowed",
+   "description": "Recapitulative statements of a registration under Article 10: one per calendar quarter while the goods stay within 50,000 euro in the quarter and in each of the four quarters before it, else one per month (S.L. 406.14 reg. 3).",
+   "fieldname": "recap_basis",
+   "fieldtype": "Select",
+   "label": "Recapitulative Statements",
+   "options": "Quarterly when allowed\nMonthly"
   },
   {
    "description": "Registrations under Article 10 and Article 11 follow each other. A registration under Article 12 runs beside one under Article 11 and ends with a registration under Article 10.",
@@ -86,7 +95,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-29 18:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Malta Compliance",
  "name": "Malta VAT Registration",

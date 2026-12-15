@@ -1,6 +1,8 @@
 """Integration tests of the desk entry on a test site: the Dock record of the app mounted on ERPNext's rail, the
-icons named by that record and by the sidebar "Malta Compliance", and the VAT reports and the records Malta VAT
-Registration, Malta OSS VAT Rate and Malta Recapitulative Entry in that sidebar. Read-only; runs after the app is installed.
+icons named by that record and by the sidebar "Malta Compliance", the VAT reports and the records Malta VAT
+Registration, Malta OSS VAT Rate and Malta Recapitulative Entry in that sidebar, the entries of the tax calendar: the
+start page first, the report, Malta Declaration and the settings, and the groups and labels of the sidebar. Read-only;
+runs after the app is installed.
 
 Run: bench --site <test site> run-tests --module malta_compliance.tests.test_desk
 """
@@ -13,6 +15,24 @@ from frappe.desk.doctype.dock.dock import get_app_entry_set, mounted_apps
 
 SIDEBAR = "Malta Compliance"
 ICON_HOOK = "/assets/malta_compliance/icons/module-icons.svg"
+# Labels of the sidebar by group; None holds the entries above the groups.
+GROUPS = {
+	None: ["Home", "Tax Calendar", "Tax Payments", "Declarations"],
+	"VAT": ["VAT Return", "Article 11 Declaration", "Article 12 Notices"],
+	"EU Sales": [
+		"Recapitulative Statement",
+		"Recapitulative Entry",
+		"OSS Return",
+		"Place of Supply Threshold",
+	],
+	"Income Tax": [
+		"Income Tax Computation",
+		"Provisional Tax",
+		"Social Security (SSC)",
+		"Capital Allowances",
+	],
+	"Setup": ["Taxpayer", "Tax Year", "VAT Registration", "OSS VAT Rates", "Settings"],
+}
 
 
 class TestDesk(unittest.TestCase):
@@ -49,6 +69,43 @@ class TestDesk(unittest.TestCase):
 		self.assertIn("Malta VAT Registration", doctypes)
 		self.assertIn("Malta OSS VAT Rate", doctypes)
 		self.assertIn("Malta Recapitulative Entry", doctypes)
+
+	def test_tax_calendar_in_sidebar(self):
+		items = frappe.get_doc("Sidebar", SIDEBAR).items
+		self.assertEqual((items[0].link_type, items[0].link_to), ("Workspace", SIDEBAR))
+		links = {(row.link_type, row.link_to) for row in items}
+		self.assertIn(("Report", "Tax Calendar Malta"), links)
+		self.assertIn(("DocType", "Malta Declaration"), links)
+		self.assertIn(("DocType", "Malta Compliance Settings"), links)
+		self.assertTrue(frappe.db.exists("Workspace", SIDEBAR))
+
+	def test_sidebar_groups(self):
+		groups, closed, current = {None: []}, [], None
+		for row in frappe.get_doc("Sidebar", SIDEBAR).items:
+			if row.type == "Section Break":
+				current = row.label
+				groups[current] = []
+				if row.keep_closed:
+					closed.append(row.label)
+				continue
+			self.assertEqual(bool(row.child), current is not None, row.label)
+			self.assertTrue(frappe.db.exists(row.link_type, row.link_to), row.link_to)
+			groups[current].append(row.label)
+		self.assertEqual(groups, GROUPS)
+		self.assertEqual(list(groups), list(GROUPS))
+		self.assertEqual(closed, ["Setup"])
+
+	def test_sidebar_lists_every_report(self):
+		links = [row.link_to for row in frappe.get_doc("Sidebar", SIDEBAR).items if row.link_type == "Report"]
+		reports = frappe.get_all("Report", filters={"module": SIDEBAR, "is_standard": "Yes"}, pluck="name")
+		self.assertEqual(sorted(links), sorted(reports))
+
+	def test_shortcuts_of_start_page(self):
+		page = frappe.get_doc("Workspace", SIDEBAR)
+		blocks = [block["data"] for block in frappe.parse_json(page.content) if block["type"] == "shortcut"]
+		names = [block["shortcut_name"] for block in blocks]
+		self.assertEqual(names, ["Tax Calendar", "Tax Payments", "Declarations", "Settings"])
+		self.assertEqual(sorted(names), sorted(row.label for row in page.shortcuts))
 
 	def test_icons_in_sprite(self):
 		self.assertIn(ICON_HOOK, frappe.get_hooks("app_include_icons", app_name="malta_compliance"))

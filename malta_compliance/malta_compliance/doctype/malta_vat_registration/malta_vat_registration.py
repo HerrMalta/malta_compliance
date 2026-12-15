@@ -33,6 +33,21 @@ class MaltaVATRegistration(Document):
 					)
 		self.validate_union_scheme()
 		self.validate_option()
+		self.validate_return_periods()
+
+	def validate_return_periods(self):
+		for row in self.registrations:
+			if row.article != registration.ARTICLE_10:
+				row.return_months = None
+				row.first_period_end = None
+				continue
+			if row.first_period_end:
+				first, last = registration.bounds(row)
+				end = getdate(row.first_period_end)
+				if end < first or end > last:
+					frappe.throw(
+						_("Row {0}: the first return period ends outside the registration.").format(row.idx)
+					)
 
 	def validate_union_scheme(self):
 		for row in registration.rows(self, registration.UNION_SCHEME):

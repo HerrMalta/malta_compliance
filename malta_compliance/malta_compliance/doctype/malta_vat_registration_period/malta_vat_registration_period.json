@@ -8,7 +8,9 @@
   "article",
   "registration_number",
   "from_date",
-  "to_date"
+  "to_date",
+  "return_months",
+  "first_period_end"
  ],
  "fields": [
   {
@@ -40,11 +42,26 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "Until"
+  },
+  {
+   "depends_on": "eval:doc.article=='Article 10'",
+   "description": "Length of the VAT tax period assigned by MTCA: 3 months, 1 month on application or by MTCA, 12 months for a small turnover (S.L. 406.02). Empty: 3 months.",
+   "fieldname": "return_months",
+   "fieldtype": "Select",
+   "label": "Return Period (Months)",
+   "options": "\n1\n3\n12"
+  },
+  {
+   "depends_on": "eval:doc.article=='Article 10'",
+   "description": "Last day of the first tax period as set by MTCA, such as 31 December for a registration of 1 August with calendar quarters. Empty: the periods follow the calendar (months, calendar quarters or the calendar year).",
+   "fieldname": "first_period_end",
+   "fieldtype": "Date",
+   "label": "First Return Period Ends On"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-11-29 18:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Malta Compliance",
  "name": "Malta VAT Registration Period",

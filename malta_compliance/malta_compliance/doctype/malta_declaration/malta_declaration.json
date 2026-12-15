@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "autoname": "format:MC-DEC-{#####}",
+ "creation": "2026-12-14 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kind",
+  "company",
+  "taxpayer",
+  "column_break_period",
+  "period_from",
+  "period_to",
+  "due_date",
+  "section_submission",
+  "submitted_on",
+  "reference",
+  "submitted_by",
+  "column_break_printout",
+  "printout",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Declaration",
+   "options": "VAT Return\nRecapitulative Statement\nOSS Return\nVAT Declaration Article 11\nVAT Declaration Article 12\nIncome Tax Return",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.kind!='Income Tax Return'",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "mandatory_depends_on": "eval:doc.kind!='Income Tax Return'",
+   "options": "Company"
+  },
+  {
+   "depends_on": "eval:doc.kind=='Income Tax Return'",
+   "description": "The income tax return is filed by the taxpayer, for both spouses of a married couple.",
+   "fieldname": "taxpayer",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Malta Taxpayer",
+   "mandatory_depends_on": "eval:doc.kind=='Income Tax Return'",
+   "options": "Malta Taxpayer"
+  },
+  {
+   "fieldname": "column_break_period",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "First day of the period declared, as on the form.",
+   "fieldname": "period_from",
+   "fieldtype": "Date",
+   "label": "Period From",
+   "reqd": 1
+  },
+  {
+   "description": "Last day of the period declared.",
+   "fieldname": "period_to",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Period To",
+   "reqd": 1
+  },
+  {
+   "description": "Due date by law, set from the declaration and the period.",
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_submission",
+   "fieldtype": "Section Break",
+   "label": "Submission"
+  },
+  {
+   "description": "The date of the submission on the acknowledgement of MTCA. Empty when the printout does not show it.",
+   "fieldname": "submitted_on",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Submitted On"
+  },
+  {
+   "description": "The reference number of the acknowledgement.",
+   "fieldname": "reference",
+   "fieldtype": "Data",
+   "label": "MTCA Reference"
+  },
+  {
+   "default": "Taxpayer",
+   "fieldname": "submitted_by",
+   "fieldtype": "Select",
+   "label": "Submitted By",
+   "options": "Taxpayer\nTax accountant\nOther"
+  },
+  {
+   "fieldname": "column_break_printout",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The printout or acknowledgement of the submitted declaration.",
+   "fieldname": "printout",
+   "fieldtype": "Attach",
+   "label": "Printout"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Malta Compliance",
+ "name": "Malta Declaration",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "write": 1
+  }
+ ],
+ "sort_field": "period_to",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "kind",
+ "track_changes": 1
+}

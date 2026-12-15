@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_calendar",
+  "list_from",
+  "column_break_calendar",
+  "due_soon_days",
+  "section_online_services",
+  "online_services",
+  "section_postponed",
+  "postponed_due_dates"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_calendar",
+   "fieldtype": "Section Break",
+   "label": "Tax Calendar"
+  },
+  {
+   "description": "The report \"Tax Calendar Malta\" lists no task due before this date. Empty: from 1 January of the year before the year shown.",
+   "fieldname": "list_from",
+   "fieldtype": "Date",
+   "label": "List Tasks Due From"
+  },
+  {
+   "fieldname": "column_break_calendar",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "14",
+   "description": "An open task due within this number of days is \"Due soon\"; the calendar file reminds of each task this number of days before its due date.",
+   "fieldname": "due_soon_days",
+   "fieldtype": "Int",
+   "label": "Due Soon (Days)",
+   "non_negative": 1
+  },
+  {
+   "description": "The page on which a task is done online, such as the MTCA portal of the VAT return. The report \"Tax Calendar Malta\" links each task to the page of its kind.",
+   "fieldname": "section_online_services",
+   "fieldtype": "Section Break",
+   "label": "Online Services"
+  },
+  {
+   "fieldname": "online_services",
+   "fieldtype": "Table",
+   "label": "Online Services",
+   "options": "Malta Online Service"
+  },
+  {
+   "description": "A later due date announced by MTCA, such as the yearly extension of the income tax return date. It applies to the tasks of its kind with the given due date by law.",
+   "fieldname": "section_postponed",
+   "fieldtype": "Section Break",
+   "label": "Postponed Due Dates"
+  },
+  {
+   "fieldname": "postponed_due_dates",
+   "fieldtype": "Table",
+   "label": "Postponed Due Dates",
+   "options": "Malta Postponed Due Date"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Malta Compliance",
+ "name": "Malta Compliance Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Accounts User"
+  },
+  {
+   "create": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

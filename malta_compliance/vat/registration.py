@@ -14,6 +14,9 @@ ARTICLE_10 = "Article 10"
 ARTICLE_11 = "Article 11"
 ARTICLE_12 = "Article 12"
 UNION_SCHEME = "Union scheme"
+# Values of the field "Recapitulative Statements".
+RECAP_QUARTERLY = "Quarterly when allowed"
+RECAP_MONTHLY = "Monthly"
 # Registrations that exclude each other on a day.
 EXCLUSIVE = ((ARTICLE_10, ARTICLE_11), (ARTICLE_10, ARTICLE_12))
 # Registrations giving the VAT identification number used in the Union scheme (Regulation (EU) No 282/2011 art.
@@ -85,6 +88,16 @@ def periods(doc, article: str) -> list[tuple[date | None, date | None]]:
 		(getdate(row.from_date) if row.from_date else None, getdate(row.to_date) if row.to_date else None)
 		for row in rows(doc, article)
 	]
+
+
+def return_months(row) -> int:
+	"""Length in months of the VAT tax period of a row under Article 10; 3 when the row gives none."""
+	return int(row.get("return_months") or 3)
+
+
+def recap_monthly(doc) -> bool:
+	"""Whether the record asks for a recapitulative statement per month rather than per quarter."""
+	return doc.get("recap_basis") == RECAP_MONTHLY
 
 
 def option_periods(doc) -> list[tuple[date | None, date | None]]:

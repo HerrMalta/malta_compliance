@@ -1,10 +1,22 @@
 ### Malta Compliance
 
-Malta tax helpers for ERPNext: VAT return, recapitulative statement, One Stop Shop, income tax, provisional tax and social security contributions (SSC)
+Malta tax helpers for ERPNext: VAT return, recapitulative statement, One Stop Shop, income tax, provisional tax, social security contributions (SSC) and a tax calendar of the declarations and payments due
 
 ### Desk
 
-The entry "Malta Compliance" on ERPNext's rail, the column of module icons at the left of the desk, opens the sidebar "Malta Compliance" with Malta Taxpayer, Malta Tax Year, Malta VAT Registration, Malta OSS VAT Rate, Malta Recapitulative Entry and the eleven reports. The Dock record `malta_compliance/dock/malta_compliance/malta_compliance.json` mounts the entry on ERPNext's rail; Frappe shows no apps-screen tile for a mounted app. The icons of the entry and of the sidebar header are in `malta_compliance/public/icons/module-icons.svg`.
+The entry "Malta Compliance" on ERPNext's rail, the column of module icons at the left of the desk, opens the sidebar "Malta Compliance". Its labels are the names of the records and reports without "Malta"; a name in brackets is given for a label with other words:
+
+| Group | Entries |
+|---|---|
+| (top) | Home (the start page), Tax Calendar, Tax Payments, Declarations (Malta Declaration) |
+| VAT | VAT Return, Article 11 Declaration (VAT Declaration Article 11 Malta), Article 12 Notices (VAT Article 12 Malta) |
+| EU Sales | Recapitulative Statement, Recapitulative Entry, OSS Return, Place of Supply Threshold |
+| Income Tax | Income Tax Computation, Provisional Tax, "Social Security (SSC)" (Social Security Contributions Malta), Capital Allowances |
+| Setup (closed by default) | Taxpayer, Tax Year, VAT Registration, OSS VAT Rates, Settings (Malta Compliance Settings) |
+
+The start page, the workspace "Malta Compliance", shows the counters "Tax Tasks To Do" and "Tax Tasks Overdue" and links to the tax calendar, the tax payments, the declarations and the settings.
+
+The Dock record `malta_compliance/dock/malta_compliance/malta_compliance.json` mounts the entry on ERPNext's rail; Frappe shows no apps-screen tile for a mounted app. The icons of the entry and of the sidebar header are in `malta_compliance/public/icons/module-icons.svg`.
 
 ### Company setup for a self-employed individual
 
@@ -134,6 +146,20 @@ The record "Malta Taxpayer" holds the facts of a taxpayer, or of a married coupl
 
 The rules are held in `malta_compliance/tax/rules.py` with their periods of validity, their source and its status: law, MTCA table without a Legal Notice, MTCA return guide, or announced in a Budget speech. The reports name the source of every table used. The computations import no Frappe and are tested without a site.
 
+### Tax calendar
+
+The report "Tax Calendar Malta" lists the declarations and payments of a calendar year for one company, or for every company and Malta Taxpayer in the books, with the day from which each can be done, its due date and its status. The due dates, the VAT tax periods and the readings applied are set out with their sources in [docs/tax-calendar.md](docs/tax-calendar.md).
+
+- **Tasks**: from a Malta VAT Registration the VAT returns of Article 10, the recapitulative statements, the OSS returns, the declarations of Articles 11 and 12 and the notices of payment of Article 12; from a Malta Taxpayer the income tax returns and the payments of the report "Tax Payments Malta" (balance of the income tax, provisional tax, Class 2 contributions).
+- **VAT tax periods**: a row "Article 10" of the Malta VAT Registration holds "Return Period (Months)" (1, 3 or 12) and "First Return Period Ends On", the end of the first period set by MTCA; the later periods follow from it. The field "Recapitulative Statements" of the record selects "Quarterly when allowed" or "Monthly".
+- **Report**: filters Company, Year (the year of the due date) and Show Done. A task due in an earlier year and not done is listed in every later year. Columns: Status (Not yet possible, Open, Due soon, Overdue, Done), Due, Postponed To, Task, Type (declaration or payment), Company / Person, Period, Possible From, Amount, Submitted / Paid On, Reference (the MTCA reference), Malta Declaration, Prepare (opens the app report that prepares the task, with its filters set), Online (the online service of the settings) and Action. The amount of a VAT return is box 42 computed from the books, of an OSS return the total of the return, of a payment the amount open or paid.
+- **Done**: a declaration is done when a record "Malta Declaration" of its kind, company (or Malta Taxpayer for the income tax return) and period exists; an income tax return also when the Malta Taxpayer holds the filed return of its basis year. A payment is done when the books show it paid.
+- **Malta Declaration**: kind, company or taxpayer, period, due date, submitted on, MTCA reference, submitted by (Taxpayer, Tax accountant, Other), the printout as an attachment, and remarks. "Mark as Submitted" on a row of the report opens a dialog that writes the record with the uploaded printout; "Pay" on a payment row opens "Tax Payments Malta".
+- **Malta Compliance Settings**: "List Tasks Due From" (tasks due earlier are not listed), "Due Soon (Days)" (14 when empty), the table "Online Services" with one link per kind of task, and the table "Postponed Due Dates" with the later date announced by MTCA for a due date by law.
+- **Calendar file**: "Download Calendar (.ics)" writes one all-day event per task not done of the report's selection, on its due date (the postponed date when one is entered), with a reminder "Due Soon (Days)" days before.
+
+The due dates and the periods are computed in `malta_compliance/obligations/rules.py`, which imports no Frappe; the tasks are read from the books in `malta_compliance/obligations/books.py`.
+
 ### Law check and tests
 
 `tools/law_check.py` compares the consolidated texts on legislation.mt behind the rule registers with `malta_compliance/assets/law_versions.json`; the workflow `.github/workflows/law-check.yml` runs it monthly and opens an issue on a change. The Class 2 tables of MTCA, the Budget speeches, and the EU texts and Commission guidance behind `malta_compliance/vat/oss_rules.py` are reviewed by hand once a year.
@@ -154,9 +180,11 @@ bench --site <test site> run-tests --module malta_compliance.tests.test_oss
 bench --site <test site> run-tests --module malta_compliance.tests.test_oss_books
 bench --site <test site> run-tests --module malta_compliance.tests.test_recap
 bench --site <test site> run-tests --module malta_compliance.tests.test_recap_books
+bench --site <test site> run-tests --module malta_compliance.tests.test_obligations
+bench --site <test site> run-tests --module malta_compliance.tests.test_obligations_books
 ```
 
-`test_tax_rules`, `test_vat_return`, `test_vat_articles_11_12`, `test_oss` and `test_recap` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12 malta_compliance.tests.test_oss malta_compliance.tests.test_recap`.
+`test_tax_rules`, `test_vat_return`, `test_vat_articles_11_12`, `test_oss`, `test_recap` and `test_obligations` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12 malta_compliance.tests.test_oss malta_compliance.tests.test_recap malta_compliance.tests.test_obligations`.
 
 ### Installation
 
