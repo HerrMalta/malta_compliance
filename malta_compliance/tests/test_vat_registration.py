@@ -158,6 +158,9 @@ class TestVATRegistration(unittest.TestCase):
 				],
 			)
 		self.assertFalse(frappe.db.exists(TEMPLATE, "VAT Box 31/37 Malta services and overheads 18% - VSE"))
+		# The rates of the lines of a purchase under Article 12 (setup/vat.py, ensure_item_tax_templates).
+		for rate in (18, 12, 7, 5, 0):
+			self.assertTrue(frappe.db.exists("Item Tax Template", f"Malta VAT {rate}% - VSE"), rate)
 		self.assertFalse(frappe.db.exists(TEMPLATE, f"{STOCK} - VSE"))
 		record = registration.get(self.company)
 		self.assertEqual(

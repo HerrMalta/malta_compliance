@@ -1,6 +1,6 @@
 """Reads the books of a company for the VAT return of a period (return_form): the submitted invoices with their VAT
-rows, the held drafts, the movements of the VAT accounts in the General Ledger and the settlement entries
-(settlement.py). Opening invoices are left out. Settlement entries carry their period in the Journal Entry fields
+rows and their lines grouped by the rate applied to them (ERPNext's Item Wise Tax Detail), the held drafts, the
+movements of the VAT accounts in the General Ledger and the settlement entries (settlement.py). Opening invoices are left out. Settlement entries carry their period in the Journal Entry fields
 FROM_FIELD and TO_FIELD (setup/vat.py) and are left out of the ledger check.
 """
 
@@ -31,6 +31,8 @@ CLEARED = INPUT_ACCOUNTS + OUTPUT_ACCOUNTS
 INVOICE_DOCTYPES = ("Sales Invoice", "Purchase Invoice")
 PARTY_FIELD = {"Sales Invoice": "customer_name", "Purchase Invoice": "supplier_name"}
 TAX_DOCTYPE = {"Sales Invoice": "Sales Taxes and Charges", "Purchase Invoice": "Purchase Taxes and Charges"}
+ITEM_DOCTYPE = {"Sales Invoice": "Sales Invoice Item", "Purchase Invoice": "Purchase Invoice Item"}
+DETAIL_DOCTYPE = "Item Wise Tax Detail"
 
 
 @dataclass
@@ -120,9 +122,11 @@ def vat_return(
 			fields=["name", "posting_date", PARTY_FIELD[doctype], "tax_category", "base_net_total"],
 			order_by="posting_date, name",
 		)
-		taxes = defaultdict(list)
+		taxes, lines, details = defaultdict(list), defaultdict(list), defaultdict(list)
 		if docs:
+			names = [d.name for d in docs]
 			fields = [
+				"name",
 				"parent",
 				"account_head",
 				"charge_type",
@@ -138,8 +142,24 @@ def vat_return(
 				order_by="idx",
 			):
 				taxes[row.parent].append(row)
+			for line in frappe.get_all(
+				ITEM_DOCTYPE[doctype],
+				filters={"parent": ["in", names]},
+				fields=["name", "parent", "base_net_amount"],
+				order_by="idx",
+			):
+				lines[line.parent].append(line)
+			if frappe.db.exists("DocType", DETAIL_DOCTYPE):
+				for detail in frappe.get_all(
+					DETAIL_DOCTYPE,
+					filters={"parenttype": doctype, "parent": ["in", names]},
+					fields=["parent", "item_row", "tax_row", "rate", "amount"],
+				):
+					details[detail.parent].append(detail)
 		for doc in docs:
-			invoice, posted, rows_ignored = read_invoice(doctype, doc, taxes[doc.name], key_of, union)
+			invoice, posted, rows_ignored = read_invoice(
+				doctype, doc, taxes[doc.name], key_of, union, lines[doc.name], details[doc.name]
+			)
 			invoices.append(invoice)
 			expected[(doctype, doc.name)] = posted
 			ignored += rows_ignored
@@ -159,12 +179,15 @@ def vat_return(
 	return data
 
 
-def read_invoice(doctype: str, doc, rows, key_of: dict[str, str], union: str | None = None):
+def read_invoice(
+	doctype: str, doc, rows, key_of: dict[str, str], union: str | None = None, lines=(), details=()
+):
 	"""The invoice for return_form, the entries its VAT rows post (debit minus credit per account) and the rows the
 	return does not count. In a category whose self-charged VAT is not deductible, the Add row on an account other
 	than a VAT account (5960 Non-recoverable VAT, or the fixed asset account of an asset) is that VAT as a cost of
 	the purchase. On a sale of the Union scheme, the rows on its account `union` (2230) hold the VAT of another
-	Member State, which the return of the Union scheme reads (oss.py)."""
+	Member State, which the return of the Union scheme reads (oss.py). lines and details: the invoice's item rows
+	and their Item Wise Tax Detail rows, from which its parts by rate are read (parts)."""
 	sale = doctype == "Sales Invoice"
 	cost_rows = not sale and doc.tax_category in NOT_DEDUCTIBLE
 	union_rows = sale and union and doc.tax_category in UNION_SCHEME
@@ -201,8 +224,41 @@ def read_invoice(doctype: str, doc, rows, key_of: dict[str, str], union: str | N
 		output_vat=output,
 		input_vat=input_vat,
 		rates=tuple(rates),
+		parts=parts(doctype, rows, lines, details, key_of),
 	)
 	return invoice, dict(posted), ignored
+
+
+def parts(doctype: str, rows, lines, details, key_of: dict[str, str]) -> tuple[return_form.Part, ...]:
+	"""The lines of an invoice grouped by the rate ERPNext applied to their VAT rows computed on the net total (the
+	rate of the row, or of the line's Item Tax Template), each with its tax base and its share of the VAT of every VAT
+	row. Empty for an invoice without such rows; an invoice whose VAT rows all hold an amount has no rate per line."""
+	sale = doctype == "Sales Invoice"
+	vat_rows = {row.name: row for row in rows if key_of.get(row.account_head)}
+	if not lines or not any(row.charge_type != "Actual" for row in vat_rows.values()):
+		return ()
+	rates, output, input_vat = defaultdict(set), defaultdict(int), defaultdict(int)
+	for detail in details:
+		row = vat_rows.get(detail.tax_row)
+		if row is None:
+			continue
+		if row.charge_type != "Actual":
+			rates[detail.item_row].add(flt(detail.rate))
+		# ERPNext stores the share of a Deduct row with the opposite sign of the row.
+		deduct = not sale and row.add_deduct_tax == "Deduct"
+		amount = -cents(detail.amount) if deduct else cents(detail.amount)
+		key = key_of[row.account_head]
+		if key in OUTPUT_ACCOUNTS and (sale or deduct):
+			output[detail.item_row] += amount
+		elif key in INPUT_ACCOUNTS and not sale and not deduct:
+			input_vat[detail.item_row] += amount
+	groups = {}
+	for line in lines:
+		group = groups.setdefault(return_form.one_rate(rates[line.name]), [0, 0, 0])
+		group[0] += cents(line.base_net_amount)
+		group[1] += output[line.name]
+		group[2] += input_vat[line.name]
+	return tuple(return_form.Part(rate, *amounts) for rate, amounts in groups.items())
 
 
 def settlement_entries(company: str, from_date: date, to_date: date) -> list[str]:

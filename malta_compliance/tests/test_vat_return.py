@@ -20,7 +20,7 @@ from malta_compliance.vat.categories import (
 	TEMPLATE_ACCOUNTS,
 	TEMPLATE_RATE,
 )
-from malta_compliance.vat.return_form import LINE, LINES, SUB, SUB_BY_RATE, Invoice, compute
+from malta_compliance.vat.return_form import LINE, LINES, SUB, SUB_BY_RATE, Invoice, Part, compute
 
 EU_SERVICES = "VAT Box 3/6 9a/13a EU services reverse charge"
 EU_GOODS = "VAT Box 3/6 9/13 EU goods for resale reverse charge"
@@ -47,6 +47,21 @@ PRIVATE_5 = "VAT Box 3/6 EU goods for private use not deductible 5%"
 NON_EU_NOT_DEDUCTIBLE = "VAT Box 4/7 Non-EU services not deductible"
 NON_EU_PRIVATE = "VAT Box 4/7 Non-EU services for private use not deductible"
 TAX_IN_DANGER = "VAT Box 18 Malta tax in danger customer liable"
+EU_NOT_DEDUCTIBLE_12 = "VAT Box 3/6 EU purchases not deductible 12%"
+EU_NOT_DEDUCTIBLE_7 = "VAT Box 3/6 EU purchases not deductible 7%"
+NON_EU_NOT_DEDUCTIBLE_REDUCED = tuple(f"VAT Box 4/7 Non-EU services not deductible {r}%" for r in (12, 7, 5))
+NON_EU_PRIVATE_REDUCED = tuple(
+	f"VAT Box 4/7 Non-EU services for private use not deductible {r}%" for r in (12, 7, 5)
+)
+EU_SERVICES_7 = "VAT Box 3/6 9a/13a EU services reverse charge 7%"
+NON_EU_7 = "VAT Box 4/7 11/15 Non-EU services reverse charge 7%"
+TAX_IN_DANGER_REDUCED = {
+	"18a": "VAT Box 18a Malta tax in danger customer liable 7%",
+	"18b": "VAT Box 18b Malta tax in danger customer liable 12%",
+	"19": "VAT Box 19 Malta tax in danger customer liable 5%",
+}
+MALTA_5 = "VAT Box 19/24 Malta 5%"
+RESALE = "VAT Box 27/34 Malta goods for resale 18%"
 
 _numbers = iter(range(1, 1000))
 
@@ -133,9 +148,19 @@ class TestLayout(unittest.TestCase):
 			if direction == categories.SALES:
 				self.assertTrue(all(add_deduct == "Add" for *_, add_deduct in rows), title)
 		self.assertEqual(TEMPLATE_ACCOUNTS[categories.COST], "5960")
-		self.assertEqual(NOT_DEDUCTIBLE, {EU_NOT_DEDUCTIBLE_18, EU_NOT_DEDUCTIBLE_5, NON_EU_NOT_DEDUCTIBLE})
+		self.assertEqual(
+			NOT_DEDUCTIBLE,
+			{
+				EU_NOT_DEDUCTIBLE_18,
+				EU_NOT_DEDUCTIBLE_5,
+				EU_NOT_DEDUCTIBLE_12,
+				EU_NOT_DEDUCTIBLE_7,
+				NON_EU_NOT_DEDUCTIBLE,
+				*NON_EU_NOT_DEDUCTIBLE_REDUCED,
+			},
+		)
 		rows_of = {title: rows for title, _direction, _targets, rows in CATEGORIES}
-		for title in (PRIVATE, PRIVATE_5, NON_EU_PRIVATE):
+		for title in (PRIVATE, PRIVATE_5, NON_EU_PRIVATE, *NON_EU_PRIVATE_REDUCED):
 			self.assertEqual(
 				[(k, a) for k, _r, a in rows_of[title]], [("private_vat", "Add"), ("output_reverse", "Deduct")]
 			)
@@ -344,6 +369,171 @@ class TestCategoriesOfEveryLine(unittest.TestCase):
 		self.assertEqual(r.amounts["22"], [60_000, 1_800])
 		self.assertEqual(r.tax("42"), 1_800)
 		self.assertEqual(LINE["18_danger"].columns, return_form.BASE_ONLY)
+
+
+class TestReducedRates(unittest.TestCase):
+	"""The categories of the reduced rates for supplies whose VAT the customer pays, reverse charges at 7% and VAT
+	without deduction at every rate."""
+
+	def test_tax_in_danger_at_reduced_rates(self):
+		r = compute([sale(title, 10_000) for title in TAX_IN_DANGER_REDUCED.values()])
+		for box in TAX_IN_DANGER_REDUCED:
+			self.assertEqual(r.amounts[box], [10_000, 0], box)
+		self.assertEqual(r.amounts["22"], [30_000, 0])
+		self.assertEqual(r.tax("42"), 0)
+		self.assertEqual(r.notes, [])
+
+	def test_reverse_charge_at_7_percent(self):
+		r = compute([reverse_charge(EU_SERVICES_7, 10_000, 7), reverse_charge(NON_EU_7, 2_000, 7)])
+		self.assertEqual(r.amounts["3_ic"], [10_000, 700])
+		self.assertEqual(r.amounts["9a"], [10_000, 700])
+		self.assertEqual(r.amounts["4_malta"], [2_000, 140])
+		self.assertEqual(r.amounts["11"], [2_000, 140])
+		self.assertEqual(r.amounts["17"], [0, 0])
+		self.assertEqual(r.notes, [])
+
+	def test_vat_without_deduction_at_reduced_rates(self):
+		invoices = [
+			purchase(EU_NOT_DEDUCTIBLE_12, 10_000, output=1_200, rates=(12,)),
+			purchase(EU_NOT_DEDUCTIBLE_7, 10_000, output=700, rates=(7,)),
+		]
+		for rate, title in zip((12, 7, 5), NON_EU_NOT_DEDUCTIBLE_REDUCED, strict=True):
+			invoices.append(purchase(title, 1_000, output=rate * 10, rates=(rate,)))
+		for rate, title in zip((12, 7, 5), NON_EU_PRIVATE_REDUCED, strict=True):
+			invoices.append(purchase(title, 1_000, output=rate * 10, rates=(rate, rate)))
+		r = compute(invoices)
+		self.assertEqual(r.amounts["3_nr12"], [10_000, 1_200])
+		self.assertEqual(r.amounts["3_nr7"], [10_000, 700])
+		self.assertEqual(r.amounts["4_nr"], [6_000, 480])
+		self.assertEqual(r.amounts["12"], [0, 0])
+		self.assertEqual(r.amounts["17"], [26_000, 2_380])
+		self.assertEqual(r.booked, 2_380)
+		self.assertEqual(r.notes, [])
+
+
+def lines(category: str, *parts: Part, rows=(18,), doctype: str = "Purchase Invoice") -> Invoice:
+	"""An invoice whose lines carry the rates of `parts`, with VAT rows at `rows`."""
+	return Invoice(
+		doctype,
+		f"{'SINV' if doctype == 'Sales Invoice' else 'PINV'}-{next(_numbers)}",
+		"2030-02-01",
+		"Party",
+		category,
+		sum(p.base for p in parts),
+		sum(p.output_vat for p in parts),
+		sum(p.input_vat for p in parts),
+		rows,
+		parts,
+	)
+
+
+class TestLinesAtSeveralRates(unittest.TestCase):
+	"""An invoice whose lines carry rates other than its category's enters each rate in the category of its kind at
+	that rate (categories.RATE_KINDS, return_form.pieces)."""
+
+	def test_every_kind_holds_one_direction_and_its_rates(self):
+		for kind in categories.RATE_KINDS:
+			titles = [title for title in kind.values() if title != NO_RETURN_BOX]
+			self.assertEqual(len({categories.DIRECTION[title] for title in titles}), 1, titles)
+			for rate, title in kind.items():
+				if title == NO_RETURN_BOX:
+					self.assertEqual(rate, 0)
+					continue
+				self.assertEqual(TEMPLATE_RATE.get(title, 0), rate, title)
+				self.assertIs(categories.KIND_OF[title], kind)
+				self.assertEqual(categories.at_rate(title, rate), title)
+		self.assertIsNone(categories.at_rate(EU_CUSTOMER, 18))
+		self.assertIsNone(categories.at_rate(OVERHEADS, None))
+		self.assertEqual(categories.ITEM_TAX_RATES, (18, 12, 7, 5, 0))
+
+	def test_purchase_with_lines_at_two_rates(self):
+		invoice = lines(OVERHEADS, Part(18, 10_000, 0, 1_800), Part(7, 5_000, 0, 350))
+		r = compute([invoice])
+		self.assertEqual(r.amounts["31"], [10_000, 1_800])
+		self.assertEqual(r.amounts["31a"], [5_000, 350])
+		self.assertEqual(r.amounts["33"], [15_000, 2_150])
+		self.assertEqual(r.tax("42"), -2_150)
+		self.assertEqual(r.booked, -2_150)
+		entry, base, booked = r.entries["31a"][0]
+		self.assertEqual(
+			(entry.name, entry.category, base, booked),
+			(invoice.name, categories.at_rate(OVERHEADS, 7), 5_000, 350),
+		)
+		self.assertEqual(r.notes, [])
+
+	def test_sale_with_lines_at_two_rates(self):
+		r = compute([lines(MALTA_18, Part(18, 10_000, 1_800), Part(5, 2_000, 100), doctype="Sales Invoice")])
+		self.assertEqual(r.amounts["18_taxable"], [10_000, 1_800])
+		self.assertEqual(r.amounts["19"], [2_000, 100])
+		self.assertEqual(r.tax("26"), 1_900)
+		self.assertEqual(r.notes, [])
+
+	def test_all_lines_at_another_rate_than_the_rows(self):
+		r = compute([lines(OVERHEADS, Part(7, 5_000, 0, 350))])
+		self.assertEqual(r.amounts["31"], [0, 0])
+		self.assertEqual(r.amounts["31a"], [5_000, 350])
+
+	def test_lines_at_the_rate_of_the_rows_stay_whole(self):
+		invoice = lines(OVERHEADS, Part(18, 10_000, 0, 1_800))
+		r = compute([invoice])
+		self.assertEqual(r.entries["31"], [(invoice, 10_000, 1_800)])
+
+	def test_reverse_charge_of_goods_at_two_rates(self):
+		r = compute(
+			[lines(EU_GOODS, Part(18, 10_000, 1_800, 1_800), Part(5, 4_000, 200, 200), rows=(18, 18))]
+		)
+		self.assertEqual(r.amounts["3_ic"], [14_000, 2_000])
+		self.assertEqual(r.amounts["9_rc18"], [10_000, 1_800])
+		self.assertEqual(r.amounts["9_rc5"], [4_000, 200])
+		self.assertEqual(r.amounts["17"], [0, 0])
+		self.assertEqual(r.notes, [])
+
+	def test_exempt_lines(self):
+		resale = lines(RESALE, Part(18, 10_000, 0, 1_800), Part(0, 3_000))
+		overheads = lines(OVERHEADS, Part(18, 10_000, 0, 1_800), Part(0, 2_000))
+		r = compute([resale, overheads])
+		self.assertEqual(r.amounts["27"], [10_000, 1_800])
+		self.assertEqual(r.amounts["29"], [3_000, 0])
+		self.assertEqual(r.amounts["31"], [10_000, 1_800])
+		self.assertEqual(
+			[(i.name, i.category, i.base) for i in r.outside], [(overheads.name, NO_RETURN_BOX, 2_000)]
+		)
+		self.assertEqual(r.amounts["33"], [23_000, 3_600])
+		self.assertEqual(r.notes, [])
+		self.assertEqual(len(r.counted), 3)
+		self.assertEqual((return_form.invoice_count(r.counted), return_form.invoice_count(r.outside)), (2, 1))
+
+	def test_rate_without_a_category_of_the_kind_is_not_counted(self):
+		invoice = lines(EU_CAPITAL, Part(18, 10_000, 1_800, 1_800), Part(12, 1_000, 120, 120), rows=(18, 18))
+		r = compute([invoice])
+		self.assertEqual(r.amounts["3_ic"], [10_000, 1_800])
+		self.assertEqual(r.amounts["10_rc18"], [10_000, 1_800])
+		self.assertEqual(len(r.notes), 1)
+		self.assertIn(invoice.name, r.notes[0])
+		self.assertIn("12%", r.notes[0])
+		self.assertIn("not counted", r.notes[0])
+
+	def test_exempt_line_of_a_sale_is_not_counted(self):
+		r = compute([lines(MALTA_18, Part(18, 10_000, 1_800), Part(0, 500), doctype="Sales Invoice")])
+		self.assertEqual(r.amounts["22"], [10_000, 1_800])
+		self.assertEqual(len(r.notes), 1)
+		self.assertIn("0%", r.notes[0])
+
+	def test_category_without_rates_stays_whole(self):
+		invoice = lines(EU_CUSTOMER, Part(0, 5_000), Part(18, 1_000, 180), rows=(0,), doctype="Sales Invoice")
+		r = compute([invoice])
+		self.assertEqual(r.amounts["1"], [6_000, 0])
+		self.assertTrue(any("no categories by rate" in note for note in r.notes))
+
+	def test_line_with_rows_of_different_rates(self):
+		whole = lines(OVERHEADS, Part(None, 1_000, 0, 230), rows=(18, 5))
+		r = compute([whole])
+		self.assertEqual(r.entries["31"], [(whole, 1_000, 230)])
+		self.assertTrue(any("VAT rows of different rates" in note for note in r.notes))
+		mixed = lines(OVERHEADS, Part(18, 1_000, 0, 180), Part(None, 500, 0, 50))
+		r = compute([mixed])
+		self.assertEqual(r.amounts["31"], [1_000, 180])
+		self.assertTrue(any("different rates" in note and "not counted" in note for note in r.notes))
 
 
 class TestRounding(unittest.TestCase):

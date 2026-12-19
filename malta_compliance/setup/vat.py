@@ -1,6 +1,7 @@
 """Malta VAT setup: the tax categories of vat/categories.py, per company the sales and purchase tax templates of a
 registration under Article 10 or the purchase tax templates of a registration under Article 12, the sales templates
-of the Union scheme, the record "Malta VAT Registration" of a company, the Journal Entry fields of the VAT
+of the Union scheme, the Item Tax Templates of the Maltese rates for lines at another rate than their invoice's
+category, the record "Malta VAT Registration" of a company, the Journal Entry fields of the VAT
 settlement (vat/settlement.py) and the fields of the place of supply (docs/oss.md): the kind of supply of an Item
 and of a Sales Invoice Item, and on a Sales Invoice the dispatch of goods from Malta, the evidence of the
 customer's location and the triangular trade of the recapitulative statement. An Article 11 company charges no VAT
@@ -16,6 +17,8 @@ from malta_compliance.vat.categories import (
 	BASE,
 	CATEGORIES,
 	COST,
+	ITEM_TAX_ACCOUNTS,
+	ITEM_TAX_RATES,
 	PURCHASE,
 	SALES,
 	TEMPLATE_ACCOUNTS,
@@ -207,6 +210,56 @@ def ensure_union_templates(company: str) -> list[str]:
 	return [name for name in created if name]
 
 
+# Item Tax Template of a Maltese rate, "Malta VAT <rate>%" with the company's abbreviation.
+ITEM_TAX_TITLE = "Malta VAT {rate}%"
+AUTO_ADD = "add_taxes_from_item_tax_template"
+
+
+def ensure_item_tax_templates(company: str) -> list[str]:
+	"""Creates the missing Item Tax Templates of the Maltese rates (ITEM_TAX_RATES) of a company, each with its rate on
+	the VAT accounts of ITEM_TAX_ACCOUNTS the company has; returns the names of the created templates. A line carrying
+	one is taxed at its rate on every VAT row of the invoice, and the VAT return enters it in the category of the
+	invoice's kind at that rate."""
+	abbr = frappe.get_cached_value("Company", company, "abbr")
+	accounts = [
+		name
+		for key in ITEM_TAX_ACCOUNTS
+		if (
+			name := frappe.db.get_value(
+				"Account", {"company": company, "account_number": TEMPLATE_ACCOUNTS[key], "is_group": 0}
+			)
+		)
+	]
+	created = []
+	for rate in ITEM_TAX_RATES:
+		title = ITEM_TAX_TITLE.format(rate=rate)
+		if frappe.db.exists("Item Tax Template", f"{title} - {abbr}"):
+			continue
+		doc = frappe.get_doc(
+			{
+				"doctype": "Item Tax Template",
+				"title": title,
+				"company": company,
+				"taxes": [{"tax_type": name, "tax_rate": rate} for name in accounts],
+			}
+		)
+		doc.insert(ignore_permissions=True)
+		created.append(doc.name)
+	return created
+
+
+def disable_taxes_from_item_tax_template() -> bool:
+	"""Switches off ERPNext's "Automatically add Taxes and Charges from Item Tax Template" (Accounts Settings, and the
+	default read by the browser): the templates of the Maltese rates name every VAT account, and ERPNext would add a
+	row for each one an invoice does not hold. Returns whether it was on."""
+	if not frappe.db.get_single_value("Accounts Settings", AUTO_ADD):
+		return False
+	frappe.db.set_single_value("Accounts Settings", AUTO_ADD, 0)
+	frappe.db.set_default(AUTO_ADD, 0)
+	frappe.clear_cache()
+	return True
+
+
 def ensure_registration(
 	company: str,
 	vat_article: int,
@@ -237,12 +290,15 @@ def ensure_registration(
 
 
 def setup_vat(company: str, vat_article: int, article_12: bool = False) -> list[str]:
-	"""The tax categories and the templates of the registrations of a company; returns the names of the created
-	templates."""
+	"""The tax categories and the templates of the registrations of a company, with the Item Tax Templates of the
+	Maltese rates when the company charges or self-charges VAT; returns the names of the created templates."""
 	ensure_tax_categories()
 	created = ensure_templates(company) if int(vat_article) == 10 else ensure_union_templates(company)
 	if article_12:
 		created += ensure_article_12_templates(company)
+	if int(vat_article) == 10 or article_12:
+		created += ensure_item_tax_templates(company)
+		disable_taxes_from_item_tax_template()
 	return created
 
 

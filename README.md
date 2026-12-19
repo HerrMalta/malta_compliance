@@ -56,18 +56,18 @@ Every invoice carries one tax category; a category enters its boxes with the net
 | VAT Box 2 Supply outside Malta | 2 | 2210 at 0% |
 | VAT Box 2 Services Union scheme, VAT Box 2 Goods distance sales Union scheme | 2 (supplies taking place in another Member State, declared in the Union scheme) | 2230 Output VAT OSS at the rate of the Member State of consumption, set on each invoice |
 | VAT Box 18/23 Malta 18% | 18/23 | 2210 at 18% |
-| VAT Box 18 Malta tax in danger customer liable | 18, no tax (supply under the Commissioner's direction that the customer pays its VAT) | 2210 at 0% |
+| VAT Box 18 Malta tax in danger customer liable, and its 7% (18a), 12% (18b) and 5% (19) categories | 18, 18a, 18b or 19, no tax (supply under the Commissioner's direction that the customer pays its VAT) | 2210 at 0% |
 | VAT Box 18a/23a Malta 7%, 18b/23b Malta 12%, 19/24 Malta 5% | 18a/23a, 18b/23b, 19/24 | 2210 at the rate |
 | VAT Box 20 Exempt with credit or export, VAT Box 21 Exempt without credit | 20, 21 | 2210 at 0% |
 | VAT Box 3/6 9/13 EU goods for resale reverse charge, and its 5% category | 3/6, 9/13 | 1320 and 2220 at the rate, net zero |
 | VAT Box 3/6 9/13 EU goods for resale exempt 0% | 3, 9 (exempt acquisition, such as food and pharmaceuticals), no tax | none |
-| VAT Box 3/6 9a/13a EU services reverse charge, and its 5% and 12% categories | 3/6, 9a/13a | 1320 and 2220 at the rate |
+| VAT Box 3/6 9a/13a EU services reverse charge, and its 12%, 7% and 5% categories | 3/6, 9a/13a | 1320 and 2220 at the rate |
 | VAT Box 3/6 10/14 EU capital goods reverse charge, and its 5% category | 3/6, 10/14 | 1320 and 2220 at the rate |
-| VAT Box 4/7 11/15 Non-EU services reverse charge, and its 5% and 12% categories | 4/7, 11/15 | 1320 and 2220 at the rate |
-| VAT Box 3/6 EU purchases not deductible 18% and 5% | 3/6 only, payable through box 17 | 5960 Non-recoverable VAT and 2220 |
-| VAT Box 4/7 Non-EU services not deductible | 4/7 only | 5960 and 2220 at 18% |
+| VAT Box 4/7 11/15 Non-EU services reverse charge, and its 12%, 7% and 5% categories | 4/7, 11/15 | 1320 and 2220 at the rate |
+| VAT Box 3/6 EU purchases not deductible 18%, 12%, 7% and 5% | 3/6 only, payable through box 17 | 5960 Non-recoverable VAT and 2220 |
+| VAT Box 4/7 Non-EU services not deductible, and its 12%, 7% and 5% categories | 4/7 only | 5960 and 2220 at the rate (18% without a rate in the name) |
 | VAT Box 3/6 EU goods for private use not deductible, and its 5% category | 3/6 only | 3230 and 2220 at the rate |
-| VAT Box 4/7 Non-EU services for private use not deductible | 4/7 only | 3230 and 2220 at 18% |
+| VAT Box 4/7 Non-EU services for private use not deductible, and its 12%, 7% and 5% categories | 4/7 only | 3230 and 2220 at the rate (18% without a rate in the name) |
 | VAT Box 27/34 Malta goods for resale 18%, 28/35 5% | 27/34, 28/35 | 1310 at the rate |
 | VAT Box 29 Malta exempt purchases for resale | 29 | none |
 | VAT Box 30/36 Malta capital goods 18% and 5% | 30/36 | 1310 at the rate |
@@ -76,6 +76,7 @@ Every invoice carries one tax category; a category enters its boxes with the net
 
 - **VAT not deductible**: self-charged VAT on purchases whose VAT is not input tax (VAT Act, Tenth Schedule, item 3: tobacco, alcohol, works of art, motor vehicles, vessels and aircraft with their upkeep, entertainment and hospitality) or which serve exempt supplies without credit (item 5(2)) is in box 3/6 or 4/7 only. The template books it on 5960 Non-recoverable VAT; for a fixed asset the row is booked on the fixed asset account of the asset, and the Asset's purchase amount is the net amount plus that VAT. Goods acquired for private use, and services of box 4 for private use, hold the VAT on 3230 VAT on Private EU Acquisitions.
 - **Imports** from outside the EU enter boxes 27 to 32 with the import VAT paid at customs, in the categories of those boxes.
+- **Lines at several rates**: a line at another rate than the invoice's category carries the Item Tax Template of its rate, "Malta VAT 18%", "12%", "7%", "5%" or "0%" with the company abbreviation, created by the setup for a registration under Article 10 or 12. The report enters the lines of each rate, by the rate ERPNext applied to them, in the category of the invoice's kind at that rate, such as boxes 31/37 and 31a/37a for an overheads invoice with a line at 7%; a line at a rate without a category of that kind is named in the note and not counted. The setup switches off ERPNext's "Automatically add Taxes and Charges from Item Tax Template", which would add a row for every VAT account of the template. Details in [docs/vat.md](docs/vat.md), "Lines at several rates".
 
 ### Recapitulative statement
 
@@ -94,7 +95,7 @@ The rules are held with their periods of validity and their sources in `malta_co
 The record "Malta VAT Registration" holds the registrations of a company with the first and last day of each: under Article 10 or Article 11, and under Article 12 beside Article 11. Two reports read it. The legal basis, with citations, the periods of the rules and the points no source settles, is in [docs/vat-articles-11-12.md](docs/vat-articles-11-12.md).
 
 - **Article 11**: the company charges no VAT and deducts none. A sale is booked as invoiced and a purchase at the amount paid, without VAT rows; each invoice carries a category "VAT Art 11 ..." naming its box of the declaration, or "VAT No return box" for a purchase outside it.
-- **Article 12**: a purchase whose VAT the company pays in Malta carries a category "VAT Art 12 ..." naming the origin, the kind and the rate: services from the EU or from outside it at 18%, 5% and 12%, goods from the EU at 18% and 5%, goods for re-sale and capital goods. Its template "<category> - <company abbreviation>" books the VAT on 5960 Non-recoverable VAT, or on the fixed asset account of an asset, and deducts it on 2220 Output VAT Reverse Charge. A payment to the Commissioner is booked as a debit on 2220.
+- **Article 12**: a purchase whose VAT the company pays in Malta carries a category "VAT Art 12 ..." naming the origin, the kind and the rate: services from the EU or from outside it at 18%, 12%, 7% and 5%, goods from the EU, goods for re-sale and capital goods at 18% and 5%. Its template "<category> - <company abbreviation>" books the VAT on 5960 Non-recoverable VAT, or on the fixed asset account of an asset, and deducts it on 2220 Output VAT Reverse Charge. A payment to the Commissioner is booked as a debit on 2220.
 - **Report "VAT Declaration Article 11 Malta"**: filters Company and Year. The four boxes of the declaration (sale of goods, provision of services, purchases of stock for re-sale, purchases of capital assets) from the submitted invoices of the calendar year, without opening invoices; "Show Invoices" lists each invoice under its box. Below them, the turnover against the limit of a small enterprise: from 2025 the supplies taking place in Malta in the calendar year and in the preceding one against 35,000, with the date on which the limit is exceeded; until 2024 the turnover of the twelve months before each calendar quarter against the limit of the activity of the record. The last row holds the goods acquired from other Member States against the acquisitions threshold of 10,000.
 - **Report "VAT Article 12 Malta"**: filters Company, Year and the date up to which payments are read. One row per purchase acquired or received in the year, as in the notice of payment: invoice date, date of the acquisition or supply, goods or services, from the EU or not, value, VAT and due date. The debits on 2220 from vouchers other than Purchase Invoices are applied to the notices in the order of their due dates, which gives the amount paid and the amount open of each. Below them, the three lines of the annual declaration with their totals.
 - **Checks**, in the note under each report: the registrations of the record, invoices without a category of the registration, drafts dated in the year, a service to a business customer in another Member State or an exceeded acquisitions threshold without a registration under Article 12, the due date of the declaration (15 March of the following year), and the rates of interest and of the penalty for a late declaration.
@@ -174,6 +175,7 @@ bench --site <test site> run-tests --module malta_compliance.tests.test_taxpayer
 bench --site <test site> run-tests --module malta_compliance.tests.test_tax_payment
 bench --site <test site> run-tests --module malta_compliance.tests.test_desk
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_return
+bench --site <test site> run-tests --module malta_compliance.tests.test_vat_rates_books
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_articles_11_12
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_registration
 bench --site <test site> run-tests --module malta_compliance.tests.test_oss

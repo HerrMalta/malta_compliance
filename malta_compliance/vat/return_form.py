@@ -10,7 +10,7 @@ booked per invoice.
 """
 
 import calendar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -19,11 +19,13 @@ from malta_compliance.vat.categories import (
 	BASE,
 	DIRECTION,
 	INPUT,
+	KIND_OF,
 	OUTPUT,
 	PURCHASE,
 	RATE,
 	TARGETS,
 	TEMPLATE_RATE,
+	at_rate,
 )
 
 # Kinds of line.
@@ -76,6 +78,8 @@ LINES = (
 	_box("3", "IC Acquisition of Goods and Services received from other EU member states", "3", "6"),
 	_sub("3_ic", "3", "IC Acquisitions"),
 	_sub("3_nr5", "3", "IC Acquisitions Non Recoverable VAT 5%", rate=5),
+	_sub("3_nr7", "3", "IC Acquisitions Non Recoverable VAT 7%", rate=7),
+	_sub("3_nr12", "3", "IC Acquisitions Non Recoverable VAT 12%", rate=12),
 	_sub("3_nr18", "3", "IC Acquisitions Non Recoverable VAT 18%", rate=18),
 	_box(
 		"4",
@@ -155,10 +159,22 @@ MAX_ROUNDING = 10
 
 
 @dataclass(frozen=True)
+class Part:
+	"""The lines of an invoice taxed at one rate: the rate ERPNext applied to their VAT rows computed on the net
+	total (None for lines whose VAT rows differ in rate), their tax base and their VAT, as in Invoice."""
+
+	rate: float | None
+	base: int
+	output_vat: int = 0
+	input_vat: int = 0
+
+
+@dataclass(frozen=True)
 class Invoice:
 	"""A submitted invoice of the period. base is the net total in company currency; output_vat is the VAT charged on
 	a sale or self-charged on a purchase, input_vat the VAT deducted; rates are the rates of its VAT rows computed on
-	the net total (a row holding an amount, ERPNext's "Actual", has none)."""
+	the net total (a row holding an amount, ERPNext's "Actual", has none). parts: its lines grouped by the rate
+	applied to them, empty for an invoice without such VAT rows."""
 
 	doctype: str
 	name: str
@@ -169,6 +185,7 @@ class Invoice:
 	output_vat: int = 0
 	input_vat: int = 0
 	rates: tuple[float, ...] = ()
+	parts: tuple[Part, ...] = ()
 
 
 @dataclass
@@ -206,15 +223,66 @@ def money(cents: int) -> str:
 	return f"{cents / 100:,.2f}"
 
 
-def single_rate(invoice: Invoice) -> float | None:
-	"""The rate of the invoice's VAT rows: 0 without rows, None for rows of different rates."""
-	rates = {round(float(r), 2) for r in invoice.rates}
+def one_rate(values) -> float | None:
+	"""The rate of a set of VAT rows: 0 without rows, None for rows of different rates."""
+	rates = {round(float(r), 2) for r in values}
 	if not rates:
 		return 0
 	if len(rates) > 1:
 		return None
 	rate = rates.pop()
 	return int(rate) if rate.is_integer() else rate
+
+
+def single_rate(invoice: Invoice) -> float | None:
+	"""The rate of the invoice's VAT rows: 0 without rows, None for rows of different rates."""
+	return one_rate(invoice.rates)
+
+
+def rate_label(rate) -> str:
+	return "different rates" if rate is None else f"{rate}%"
+
+
+def invoice_count(invoices: list[Invoice]) -> int:
+	"""Number of invoices in a list of counted invoices, an invoice entered by rate counting once."""
+	return len({(invoice.doctype, invoice.name) for invoice in invoices})
+
+
+def pieces(invoice: Invoice, notes: list[str]) -> list[Invoice]:
+	"""The invoice as counted: whole, or one invoice per rate of its lines in the category of its kind at that rate
+	(categories.RATE_KINDS). It stays whole when its lines carry the rate of its VAT rows. Lines at a rate without a
+	category of the kind are not counted; a note names them."""
+	parts = invoice.parts
+	if not parts or (len(parts) == 1 and parts[0].rate == single_rate(invoice)):
+		return [invoice]
+	if invoice.category not in KIND_OF:
+		rates = ", ".join(rate_label(part.rate) for part in parts)
+		notes.append(
+			f"{invoice.name}: lines at {rates} in the category {invoice.category}, which has no categories by rate; "
+			"counted at the rate of its VAT rows."
+		)
+		return [invoice]
+	found = []
+	for part in parts:
+		category = at_rate(invoice.category, part.rate)
+		if category is None:
+			notes.append(
+				f"{invoice.name}: lines at {rate_label(part.rate)} with a tax base of {money(part.base)}: no category "
+				f"of the kind of {invoice.category} at this rate; not counted."
+			)
+			continue
+		found.append(
+			replace(
+				invoice,
+				category=category,
+				base=part.base,
+				output_vat=part.output_vat,
+				input_vat=part.input_vat,
+				rates=() if part.rate is None else (part.rate,),
+				parts=(),
+			)
+		)
+	return found
 
 
 def compute(
@@ -224,54 +292,68 @@ def compute(
 	credit_bf: int = 0,
 ) -> Result:
 	result = Result(amounts={line.key: [0, 0] for line in LINES})
+	for whole in invoices:
+		if TARGETS.get(whole.category or "") is None:
+			result.unknown.append(whole)
+			continue
+		for invoice in pieces(whole, result.notes):
+			_count(result, invoice)
+	_totals(result, adjustment_vat_department, adjustment_registered_person, credit_bf)
+	return result
+
+
+def _count(result: Result, invoice: Invoice) -> None:
+	"""Enters an invoice, or the lines of one rate, in the lines of its category."""
 	amounts = result.amounts
 
-	def enter(key: str, invoice: Invoice, tax, booked: int, listed: bool) -> None:
+	def enter(key: str, tax, booked: int, listed: bool) -> None:
 		amounts[key][0] += invoice.base
 		amounts[key][1] += tax
 		if listed:
 			result.entries.setdefault(key, []).append((invoice, invoice.base, booked))
 
-	for invoice in invoices:
-		targets = TARGETS.get(invoice.category or "")
-		if targets is None:
-			result.unknown.append(invoice)
-			continue
-		if not targets:
-			result.outside.append(invoice)
-			continue
-		result.counted.append(invoice)
-		parts = {part for _line, _sub, part in targets}
-		for vat, part, name in ((invoice.output_vat, OUTPUT, "output"), (invoice.input_vat, INPUT, "input")):
-			if vat and part not in parts:
+	targets = TARGETS[invoice.category]
+	if not targets:
+		result.outside.append(invoice)
+		return
+	result.counted.append(invoice)
+	parts = {part for _line, _sub, part in targets}
+	for vat, part, name in ((invoice.output_vat, OUTPUT, "output"), (invoice.input_vat, INPUT, "input")):
+		if vat and part not in parts:
+			result.notes.append(
+				f"{invoice.name}: {name} VAT {money(vat)} in the category {invoice.category}, whose boxes hold "
+				f"no {name} VAT; not counted."
+			)
+	result.booked += (invoice.output_vat if OUTPUT in parts else 0) - (
+		invoice.input_vat if INPUT in parts else 0
+	)
+	rate = single_rate(invoice)
+	if not invoice.rates and (invoice.output_vat or invoice.input_vat):
+		rate = TEMPLATE_RATE.get(invoice.category)
+	computed = DIRECTION[invoice.category] == PURCHASE and rate is not None
+	if DIRECTION[invoice.category] == PURCHASE and rate is None:
+		result.notes.append(f"{invoice.name}: VAT rows of different rates; its VAT is counted as booked.")
+	for line_key, selector, part in targets:
+		booked = {OUTPUT: invoice.output_vat, INPUT: invoice.input_vat}.get(part, 0)
+		tax = invoice.base * Fraction(str(rate)) / 100 if computed and part != BASE else booked
+		sub_key = selector
+		if selector == RATE:
+			sub_key = SUB_BY_RATE.get((line_key, rate))
+			if sub_key is None:
+				what = "VAT rows of different rates" if rate is None else f"the rate {rate}%"
 				result.notes.append(
-					f"{invoice.name}: {name} VAT {money(vat)} in the category {invoice.category}, whose boxes hold "
-					f"no {name} VAT; not counted."
+					f"{invoice.name}: {what}, no sub-line of box {LINE[line_key].box}; counted in the box only."
 				)
-		result.booked += (invoice.output_vat if OUTPUT in parts else 0) - (
-			invoice.input_vat if INPUT in parts else 0
-		)
-		rate = single_rate(invoice)
-		if not invoice.rates and (invoice.output_vat or invoice.input_vat):
-			rate = TEMPLATE_RATE.get(invoice.category)
-		computed = DIRECTION[invoice.category] == PURCHASE and rate is not None
-		if DIRECTION[invoice.category] == PURCHASE and rate is None:
-			result.notes.append(f"{invoice.name}: VAT rows of different rates; its VAT is counted as booked.")
-		for line_key, selector, part in targets:
-			booked = {OUTPUT: invoice.output_vat, INPUT: invoice.input_vat}.get(part, 0)
-			tax = invoice.base * Fraction(str(rate)) / 100 if computed and part != BASE else booked
-			sub_key = selector
-			if selector == RATE:
-				sub_key = SUB_BY_RATE.get((line_key, rate))
-				if sub_key is None:
-					what = "VAT rows of different rates" if rate is None else f"the rate {rate}%"
-					result.notes.append(
-						f"{invoice.name}: {what}, no sub-line of box {LINE[line_key].box}; counted in the box only."
-					)
-			enter(line_key, invoice, tax, booked, listed=not sub_key)
-			if sub_key:
-				enter(sub_key, invoice, tax, booked, listed=True)
+		enter(line_key, tax, booked, listed=not sub_key)
+		if sub_key:
+			enter(sub_key, tax, booked, listed=True)
 
+
+def _totals(
+	result: Result, adjustment_vat_department: int, adjustment_registered_person: int, credit_bf: int
+) -> None:
+	"""The subtotals, boxes 17, 26 and 40 to 42 and the result lines."""
+	amounts = result.amounts
 	# The form adds its boxes as entered, in whole cents: box 8 is box 6 plus box 7 as shown.
 	for key, members in SUBTOTALS.items():
 		amounts[key] = [sum(amounts[m][0] for m in members), sum(shown(amounts[m][1]) for m in members)]
@@ -285,7 +367,6 @@ def compute(
 	amounts["excess"] = [0, -payable if payable < 0 else 0]
 	amounts["bf"] = [0, credit_bf]
 	amounts["payable"] = [0, payable]
-	return result
 
 
 def period_dates(year: int, period: str, from_date: date | None = None, to_date: date | None = None):

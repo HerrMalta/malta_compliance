@@ -1,6 +1,6 @@
 # VAT return of an Article 10 registration in Malta
 
-Legal basis of the tax categories of the report "VAT Return Malta" for a person registered under article 10 of the Value Added Tax Act: the boxes of the return form, the purchases and supplies each sub-line holds, the rate of a reverse charge, and the cases in which self-charged VAT is not deductible. Each statement cites the provision or the official guidance it rests on. Points that no source states are listed in [Readings](#readings) with the reading applied and its grounds. The registrations under Articles 11 and 12 are described in [vat-articles-11-12.md](vat-articles-11-12.md).
+Legal basis of the tax categories of the report "VAT Return Malta" for a person registered under article 10 of the Value Added Tax Act: the boxes of the return form, the purchases and supplies each sub-line holds, the rates and the invoices whose lines carry several rates, the rate of a reverse charge, and the cases in which self-charged VAT is not deductible. Each statement cites the provision or the official guidance it rests on. Points that no source states are listed in [Readings](#readings) with the reading applied and its grounds. The registrations under Articles 11 and 12 are described in [vat-articles-11-12.md](vat-articles-11-12.md).
 
 ## Sources
 
@@ -19,7 +19,7 @@ Texts read on legislation.mt and in the archived pages of the VAT Department (va
 
 ## The return form
 
-The return of an article 10 registration is VAT Form 003/2011 (S.L. 406.09, reg. 3 and Fourth Schedule). The form has boxes 1 to 42 without sub-lines. The report adds the sub-lines of a tax accountant's worksheet, which split a box by rate or by the deduction of its VAT; each category enters a box and, where the box has sub-lines, one of them.
+The return of an article 10 registration is VAT Form 003/2011 (S.L. 406.09, reg. 3 and Fourth Schedule). The form has boxes 1 to 42 without sub-lines. The report adds the sub-lines of a tax accountant's worksheet, which split a box by rate or by the deduction of its VAT; each category enters a box and, where the box has sub-lines, one of them. Box 3 has one sub-line per rate of VAT without deduction: 18% and 5% as on the worksheet, 12% and 7% in the same form.
 
 ## Acquisitions and reverse charges (boxes 3 to 17)
 
@@ -38,7 +38,7 @@ The return of an article 10 registration is VAT Form 003/2011 (S.L. 406.09, reg.
 - **Exempt supplies**: input tax exclusively attributable to exempt supplies without credit is not allowed (Tenth Schedule, item 5(2)).
 - **Partial use**: goods or services used partly for the economic activity give input tax in the proportion of that use (Tenth Schedule, item 4(1)).
 
-Categories: the purchases of the first two points use "VAT Box 3/6 EU purchases not deductible 18%" or "5%" and "VAT Box 4/7 Non-EU services not deductible"; goods acquired for private use use "VAT Box 3/6 EU goods for private use not deductible" or its 5% category, and services of box 4 for private use "VAT Box 4/7 Non-EU services for private use not deductible".
+Categories: the purchases of the first two points use "VAT Box 3/6 EU purchases not deductible 18%" or its 12%, 7% and 5% categories, and "VAT Box 4/7 Non-EU services not deductible" (18%) or its 12%, 7% and 5% categories; goods acquired for private use use "VAT Box 3/6 EU goods for private use not deductible" or its 5% category, and services of box 4 for private use "VAT Box 4/7 Non-EU services for private use not deductible" (18%) or its 12%, 7% and 5% categories.
 
 ## Rates
 
@@ -47,7 +47,15 @@ Categories: the purchases of the first two points use "VAT Box 3/6 EU purchases 
 - **7%**: accommodation in licensed premises (item 1) and the use of sporting facilities (11).
 - **12%**: custody and management of securities (12), management of credit and credit guarantees by a person other than the grantor (13), short-term hire of pleasure boats (14), and care of the human body by regulated health professionals (15).
 
-Categories at 5% exist for goods for resale, capital goods and services of boxes 9a and 11; categories at 12% for services of boxes 9a and 11. The goods of the Eighth Schedule acquired from another Member State at 5% are items 2 to 6; works of art acquired from another Member State are at 18%, because item 7 covers importation only.
+Every item of the Eighth Schedule at 7% and 12% is a service; boxes 18a and 18b of the form hold "Taxable Services". Categories exist at every rate for supplies in Malta (boxes 18 to 19), services and overheads in Malta (boxes 31 to 32), services of boxes 9a and 11, and VAT without deduction; at 18% and 5% for goods for resale and capital goods, in Malta and from other Member States. The goods of the Eighth Schedule acquired from another Member State at 5% are items 2 to 6; works of art acquired from another Member State are at 18%, because item 7 covers importation only.
+
+## Lines at several rates
+
+One invoice can hold supplies at several rates, such as accommodation at 7% with meals at 18%: when the price of accommodation includes goods or services outside the meaning of accommodation, 80% of the price is the taxable value of the accommodation and 20% the taxable value of the other supplies (Eighth Schedule, item 1, proviso). The category of an invoice names the kind of supply or purchase and the rate of its tax template. A line at another rate carries the Item Tax Template of its rate, "Malta VAT 18%", "12%", "7%", "5%" or "0%" with the abbreviation of the company; each template sets its rate on the VAT accounts 1310, 1320, 2210, 2220, 3230 and 5960, and ERPNext computes the VAT of every VAT row of the invoice for that line at this rate.
+
+The report reads the rate ERPNext applied to each line (Item Wise Tax Detail of the invoice) and enters the lines of each rate with their tax base and their VAT in the category of the invoice's kind at that rate: an invoice in "VAT Box 31/37 Malta services and overheads 18%" with a line at 7% enters boxes 31/37 and 31a/37a. An exempt line (0%) of goods for resale enters box 29 or, acquired from another Member State, the sub-line "RC 0%" of box 9; an exempt line of another purchase in Malta is outside the return, as an exempt purchase of its own. A line at a rate without a category of the invoice's kind, such as an exempt line of a sale, is not counted, and the report names it in a note. An invoice whose lines all carry the rate of its VAT rows is entered as a whole.
+
+ERPNext's setting "Automatically add Taxes and Charges from Item Tax Template" (Accounts Settings) is off: the templates name every VAT account, and with the setting on ERPNext adds a VAT row for each account missing from the invoice, such as output VAT on a purchase in Malta. The setup of the app switches it off when it creates the templates.
 
 ## Exempt acquisitions
 
@@ -55,7 +63,7 @@ The intra-community acquisitions of Part Three of the Fifth Schedule are exempt 
 
 ## Supplies whose VAT the customer pays (tax in danger)
 
-The Commissioner may "direct that the payment of the tax on a taxable supply made to a person established in Malta and registered under articles 10 or 12 shall be a liability of the person to whom the supply is made" (VAT Act, Fourteenth Schedule, Part Five, item 1; art. 57). The supplier's invoice then shows, instead of the VAT amount, "Direction for customer to self-charge VAT in terms of Part Five of the Fourteenth Schedule to the VAT Act" (item 3). The supply remains taxable at 18%; category "VAT Box 18 Malta tax in danger customer liable".
+The Commissioner may "direct that the payment of the tax on a taxable supply made to a person established in Malta and registered under articles 10 or 12 shall be a liability of the person to whom the supply is made" (VAT Act, Fourteenth Schedule, Part Five, item 1; art. 57). The supplier's invoice then shows, instead of the VAT amount, "Direction for customer to self-charge VAT in terms of Part Five of the Fourteenth Schedule to the VAT Act" (item 3). The supply remains taxable at its rate; categories "VAT Box 18 Malta tax in danger customer liable" (18%), "VAT Box 18a Malta tax in danger customer liable 7%", "VAT Box 18b Malta tax in danger customer liable 12%" and "VAT Box 19 Malta tax in danger customer liable 5%".
 
 ## Non-deductible VAT in the books
 
@@ -69,7 +77,8 @@ Points that no source states, with the reading applied by the app and its ground
 | Point | Reading | Grounds |
 |---|---|---|
 | Exempt intra-community acquisition of goods for resale | Its value is in boxes 3 and 9, with no tax in boxes 6 and 13 | Box 3 holds intra-community acquisitions of goods without exception; boxes 6 and 13 hold the tax chargeable, nil for an exempt acquisition; box 9 is the part of box 3 for resale. The tax accountant's worksheet has the sub-line "RC 0%" in box 9 |
-| Supply under a direction of Fourteenth Schedule, Part Five | Its value is in box 18 with no tax in box 23 | Box 18 holds "the total value of supplies of goods and of services taxable at 18%" (return notes); the tax is the customer's liability (item 1). The worksheet has the sub-line "Goods/Services Tax in Danger" in box 18 with a tax base only |
+| Supply under a direction of Fourteenth Schedule, Part Five | Its value is in the box of its rate (18, 18a, 18b or 19) with no tax in the tax box beside it | Box 18 holds "the total value of supplies of goods and of services taxable at 18%" (return notes), and boxes 18a, 18b and 19 the supplies at their rates; item 1 covers "a taxable supply" at any rate, and the tax is the customer's liability. The worksheet has the sub-line "Goods/Services Tax in Danger" in box 18 with a tax base only |
+| Exempt purchase in Malta not for resale | Not in the return: category "VAT No return box", or an exempt line of an invoice in services and overheads or capital goods | Box 29 holds "Exempt Purchases for re-sale" only; boxes 30 to 32 hold purchases with the tax charged on them in boxes 36 to 38 (return notes). No source names a box for other exempt purchases |
 | Purchase in Malta whose VAT is not deductible | Not in the return: category "VAT No return box", booked gross | Boxes 34 to 38 hold "the amount of tax, related to business, that you were charged" on the values of boxes 27 to 32 (return notes); no source states whether such a purchase is in box 30 or 31 with no tax. For blocked tax "no amount shall be treated as input tax" (Tenth Schedule, item 3(1)) |
 | Rounding | The VAT of purchases is the rate times the value of its box, rounded to the nearest cent, a half away from zero; the subtotals (boxes 5, 8, 12, 16, 22, 25, 33 and 39) and boxes 17, 26 and 42 are the sums and differences of the boxes in whole cents | No rounding rules are made under VAT Act art. 75(1)(c). Boxes 6 and 7 hold the tax chargeable at the Maltese rate on the value in boxes 3 and 4, and box 17 is box 8 less box 16 (return notes, p. 2 and p. 3); the form holds amounts in euro and cents. MTCA's printouts of filed returns show every subtotal and boxes 17 and 42 as the sums of the boxes as entered, also for returns whose worksheet summed unrounded values |
 | Non-deductible VAT of a fixed asset | Part of the cost of the asset | S.L. 123.01 rule 6 and S.L. 281.05 section 7.4(a); S.L. 281.05 applies to entities "required to prepare financial statements in terms of the laws of Malta", and whether a self-employed individual falls under it is not settled |
@@ -78,4 +87,6 @@ Points that no source states, with the reading applied by the app and its ground
 
 - Partial deduction: a purchase used partly for the economic activity (Tenth Schedule, item 4) or for both taxable and exempt supplies (items 6 and 8). A category enters the whole tax base of an invoice in its boxes.
 - The customer side of a direction under Fourteenth Schedule, Part Five: no source names the box of the customer's self-charged VAT; the note on box 4 covers suppliers in other Member States and outside the EU only.
-- Exempt acquisitions of goods not for resale, and reverse charges at 7%.
+- Exempt acquisitions of goods not for resale.
+- Lines at several rates on an invoice whose VAT rows all hold an amount (charge type "Actual"): ERPNext applies no rate to a line, and the report enters the invoice as a whole at the rate of its category.
+- A fixed asset with VAT without deduction on an invoice whose lines carry several rates: the Add row on the fixed asset account is not in the Item Tax Templates and is booked at the rate of the row for every line; the report reads the rate of the Deduct row on 2220.

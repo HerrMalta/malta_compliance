@@ -1,6 +1,7 @@
 """Tax categories of the Maltese VAT return, named after its boxes: per category the direction, the lines of the
 return it enters (return_form.LINES) and the rows of its Article 10 tax template; and the tax categories of the
-registrations under Articles 11 and 12 (ARTICLE_11, ARTICLE_12). An invoice carries one category. Imports no Frappe.
+registrations under Articles 11 and 12 (ARTICLE_11, ARTICLE_12). An invoice carries one category; its lines may
+carry other Maltese rates of the category's kind (RATE_KINDS). Imports no Frappe.
 """
 
 from dataclasses import dataclass
@@ -77,6 +78,25 @@ CATEGORIES = (
 	("VAT Box 18a/23a Malta 7%", SALES, (("18a", None, OUTPUT),), (("output", 7, "Add"),)),
 	("VAT Box 18b/23b Malta 12%", SALES, (("18b", None, OUTPUT),), (("output", 12, "Add"),)),
 	("VAT Box 19/24 Malta 5%", SALES, (("19", None, OUTPUT),), (("output", 5, "Add"),)),
+	# The same direction for a supply at a reduced rate: its value in the box of the rate, no tax.
+	(
+		"VAT Box 18a Malta tax in danger customer liable 7%",
+		SALES,
+		(("18a", None, BASE),),
+		(("output", 0, "Add"),),
+	),
+	(
+		"VAT Box 18b Malta tax in danger customer liable 12%",
+		SALES,
+		(("18b", None, BASE),),
+		(("output", 0, "Add"),),
+	),
+	(
+		"VAT Box 19 Malta tax in danger customer liable 5%",
+		SALES,
+		(("19", None, BASE),),
+		(("output", 0, "Add"),),
+	),
 	# Supplies to consumers taking place in another Member State whose VAT is declared in the Union scheme of the One
 	# Stop Shop (docs/oss.md): value in box 2, the VAT of that state on 2230 at its rate, set on each invoice.
 	("VAT Box 2 Services Union scheme", SALES, (("2", None, BASE),), ((UNION, 0, "Add"),)),
@@ -96,17 +116,21 @@ CATEGORIES = (
 	("VAT Box 3/6 9a/13a EU services reverse charge", PURCHASE, EU_SERVICES, reverse_charge(18)),
 	("VAT Box 3/6 9a/13a EU services reverse charge 5%", PURCHASE, EU_SERVICES, reverse_charge(5)),
 	("VAT Box 3/6 9a/13a EU services reverse charge 12%", PURCHASE, EU_SERVICES, reverse_charge(12)),
+	("VAT Box 3/6 9a/13a EU services reverse charge 7%", PURCHASE, EU_SERVICES, reverse_charge(7)),
 	("VAT Box 3/6 10/14 EU capital goods reverse charge", PURCHASE, EU_CAPITAL, reverse_charge(18)),
 	("VAT Box 3/6 10/14 EU capital goods reverse charge 5%", PURCHASE, EU_CAPITAL, reverse_charge(5)),
 	("VAT Box 4/7 11/15 Non-EU services reverse charge", PURCHASE, NON_EU_SERVICES, reverse_charge(18)),
 	("VAT Box 4/7 11/15 Non-EU services reverse charge 5%", PURCHASE, NON_EU_SERVICES, reverse_charge(5)),
 	("VAT Box 4/7 11/15 Non-EU services reverse charge 12%", PURCHASE, NON_EU_SERVICES, reverse_charge(12)),
+	("VAT Box 4/7 11/15 Non-EU services reverse charge 7%", PURCHASE, NON_EU_SERVICES, reverse_charge(7)),
 	# Self-charged VAT without deduction, in boxes 3/6 or 4/7 only and payable through box 17: purchases whose VAT
 	# is not input tax (VAT Act, Tenth Schedule, item 3: tobacco, alcohol, works of art, motor vehicles, vessels and
 	# aircraft with their upkeep, entertainment and hospitality; item 5(2): use for exempt supplies without credit),
 	# and goods or services acquired under the VAT number for private use, whose VAT is held on 3230.
 	("VAT Box 3/6 EU purchases not deductible 18%", PURCHASE, EU_NOT_DEDUCTIBLE, not_deductible(18)),
 	("VAT Box 3/6 EU purchases not deductible 5%", PURCHASE, EU_NOT_DEDUCTIBLE, not_deductible(5)),
+	("VAT Box 3/6 EU purchases not deductible 12%", PURCHASE, EU_NOT_DEDUCTIBLE, not_deductible(12)),
+	("VAT Box 3/6 EU purchases not deductible 7%", PURCHASE, EU_NOT_DEDUCTIBLE, not_deductible(7)),
 	(
 		"VAT Box 3/6 EU goods for private use not deductible",
 		PURCHASE,
@@ -120,11 +144,32 @@ CATEGORIES = (
 		not_deductible(5, "private_vat"),
 	),
 	("VAT Box 4/7 Non-EU services not deductible", PURCHASE, NON_EU_NOT_DEDUCTIBLE, not_deductible(18)),
+	("VAT Box 4/7 Non-EU services not deductible 12%", PURCHASE, NON_EU_NOT_DEDUCTIBLE, not_deductible(12)),
+	("VAT Box 4/7 Non-EU services not deductible 7%", PURCHASE, NON_EU_NOT_DEDUCTIBLE, not_deductible(7)),
+	("VAT Box 4/7 Non-EU services not deductible 5%", PURCHASE, NON_EU_NOT_DEDUCTIBLE, not_deductible(5)),
 	(
 		"VAT Box 4/7 Non-EU services for private use not deductible",
 		PURCHASE,
 		NON_EU_NOT_DEDUCTIBLE,
 		not_deductible(18, "private_vat"),
+	),
+	(
+		"VAT Box 4/7 Non-EU services for private use not deductible 12%",
+		PURCHASE,
+		NON_EU_NOT_DEDUCTIBLE,
+		not_deductible(12, "private_vat"),
+	),
+	(
+		"VAT Box 4/7 Non-EU services for private use not deductible 7%",
+		PURCHASE,
+		NON_EU_NOT_DEDUCTIBLE,
+		not_deductible(7, "private_vat"),
+	),
+	(
+		"VAT Box 4/7 Non-EU services for private use not deductible 5%",
+		PURCHASE,
+		NON_EU_NOT_DEDUCTIBLE,
+		not_deductible(5, "private_vat"),
 	),
 	("VAT Box 27/34 Malta goods for resale 18%", PURCHASE, (("27", None, INPUT),), (("input", 18, "Add"),)),
 	("VAT Box 28/35 Malta goods for resale 5%", PURCHASE, (("28", None, INPUT),), (("input", 5, "Add"),)),
@@ -180,6 +225,94 @@ UNION_SCHEME = {
 NOT_DEDUCTIBLE = frozenset(
 	title for title, _direction, _targets, rows in CATEGORIES if any(key == COST for key, *_ in rows)
 )
+
+# Kinds of supply or purchase whose categories differ only by the Maltese rate: the category of each rate, 0 for an
+# exempt line. An invoice whose lines carry rates other than its category's (the Item Tax Templates of
+# ITEM_TAX_RATES on its lines) enters each rate in the category of its kind at that rate (return_form.pieces). An
+# exempt line of a purchase in Malta not for resale is outside the return, like an exempt purchase of its own.
+RATE_KINDS = (
+	{
+		18: "VAT Box 18/23 Malta 18%",
+		12: "VAT Box 18b/23b Malta 12%",
+		7: "VAT Box 18a/23a Malta 7%",
+		5: "VAT Box 19/24 Malta 5%",
+	},
+	{
+		18: "VAT Box 3/6 9/13 EU goods for resale reverse charge",
+		5: "VAT Box 3/6 9/13 EU goods for resale reverse charge 5%",
+		0: "VAT Box 3/6 9/13 EU goods for resale exempt 0%",
+	},
+	{
+		18: "VAT Box 3/6 9a/13a EU services reverse charge",
+		12: "VAT Box 3/6 9a/13a EU services reverse charge 12%",
+		7: "VAT Box 3/6 9a/13a EU services reverse charge 7%",
+		5: "VAT Box 3/6 9a/13a EU services reverse charge 5%",
+	},
+	{
+		18: "VAT Box 3/6 10/14 EU capital goods reverse charge",
+		5: "VAT Box 3/6 10/14 EU capital goods reverse charge 5%",
+	},
+	{
+		18: "VAT Box 4/7 11/15 Non-EU services reverse charge",
+		12: "VAT Box 4/7 11/15 Non-EU services reverse charge 12%",
+		7: "VAT Box 4/7 11/15 Non-EU services reverse charge 7%",
+		5: "VAT Box 4/7 11/15 Non-EU services reverse charge 5%",
+	},
+	{
+		18: "VAT Box 3/6 EU purchases not deductible 18%",
+		12: "VAT Box 3/6 EU purchases not deductible 12%",
+		7: "VAT Box 3/6 EU purchases not deductible 7%",
+		5: "VAT Box 3/6 EU purchases not deductible 5%",
+	},
+	{
+		18: "VAT Box 3/6 EU goods for private use not deductible",
+		5: "VAT Box 3/6 EU goods for private use not deductible 5%",
+	},
+	{
+		18: "VAT Box 4/7 Non-EU services not deductible",
+		12: "VAT Box 4/7 Non-EU services not deductible 12%",
+		7: "VAT Box 4/7 Non-EU services not deductible 7%",
+		5: "VAT Box 4/7 Non-EU services not deductible 5%",
+	},
+	{
+		18: "VAT Box 4/7 Non-EU services for private use not deductible",
+		12: "VAT Box 4/7 Non-EU services for private use not deductible 12%",
+		7: "VAT Box 4/7 Non-EU services for private use not deductible 7%",
+		5: "VAT Box 4/7 Non-EU services for private use not deductible 5%",
+	},
+	{
+		18: "VAT Box 27/34 Malta goods for resale 18%",
+		5: "VAT Box 28/35 Malta goods for resale 5%",
+		0: "VAT Box 29 Malta exempt purchases for resale",
+	},
+	{
+		18: "VAT Box 30/36 Malta capital goods 18%",
+		5: "VAT Box 30/36 Malta capital goods 5%",
+		0: NO_RETURN_BOX,
+	},
+	{
+		18: "VAT Box 31/37 Malta services and overheads 18%",
+		12: "VAT Box 31b/37b Malta services and overheads 12%",
+		7: "VAT Box 31a/37a Malta services and overheads 7%",
+		5: "VAT Box 32/38 Malta services and overheads 5%",
+		0: NO_RETURN_BOX,
+	},
+)
+# Rates of the Item Tax Templates "Malta VAT <rate>%" of a company (setup/vat.py), each on the VAT accounts of
+# ITEM_TAX_ACCOUNTS: the rate of every VAT row of an invoice line that carries the template.
+ITEM_TAX_RATES = (18, 12, 7, 5, 0)
+ITEM_TAX_ACCOUNTS = ("input", "input_reverse", "output", "output_reverse", "private_vat", COST)
+# The kind of each category, by its rates. NO_RETURN_BOX is a target only: it belongs to several kinds.
+KIND_OF = {title: kind for kind in RATE_KINDS for title in kind.values() if title != NO_RETURN_BOX}
+
+
+def at_rate(title: str, rate) -> str | None:
+	"""The category of the kind of `title` at `rate` percent; None when the kind has no category at that rate or
+	`title` belongs to no kind."""
+	kind = KIND_OF.get(title)
+	if kind is None or rate is None:
+		return None
+	return kind.get(rate)
 
 
 # Registrations under Articles 11 and 12 (docs/vat-articles-11-12.md). An Article 11 company charges no VAT and
@@ -263,14 +396,17 @@ ARTICLE_12 = (
 	Article12Category("VAT Art 12 EU services 18%", SERVICES, True, 18),
 	Article12Category("VAT Art 12 EU services 5%", SERVICES, True, 5),
 	Article12Category("VAT Art 12 EU services 12%", SERVICES, True, 12),
+	Article12Category("VAT Art 12 EU services 7%", SERVICES, True, 7),
 	Article12Category("VAT Art 12 Non-EU services 18%", SERVICES, False, 18),
 	Article12Category("VAT Art 12 Non-EU services 5%", SERVICES, False, 5),
 	Article12Category("VAT Art 12 Non-EU services 12%", SERVICES, False, 12),
+	Article12Category("VAT Art 12 Non-EU services 7%", SERVICES, False, 7),
 	Article12Category("VAT Art 12 EU goods 18%", GOODS, True, 18),
 	Article12Category("VAT Art 12 EU goods 5%", GOODS, True, 5),
 	Article12Category("VAT Art 12 EU goods for re-sale 18%", GOODS, True, 18, "3"),
 	Article12Category("VAT Art 12 EU goods for re-sale 5%", GOODS, True, 5, "3"),
 	Article12Category("VAT Art 12 EU capital goods 18%", GOODS, True, 18, "4"),
+	Article12Category("VAT Art 12 EU capital goods 5%", GOODS, True, 5, "4"),
 )
 
 ARTICLE_11_BY_TITLE = {category.title: category for category in ARTICLE_11}

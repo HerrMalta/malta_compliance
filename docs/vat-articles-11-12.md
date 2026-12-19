@@ -81,7 +81,7 @@ The report "VAT Declaration Article 11 Malta" fills the boxes from the invoices 
 | VAT Art 11 Box 4 Capital assets, and "from EU" | 4 | |
 | VAT Art 11 EU goods | none | |
 | VAT Art 12 EU goods for re-sale 18% and 5% | 3 | |
-| VAT Art 12 EU capital goods 18% | 4 | |
+| VAT Art 12 EU capital goods 18% and 5% | 4 | |
 | VAT No return box, and the other categories of Article 12 | none | |
 
 ## Self-charged VAT under Article 12
@@ -97,7 +97,7 @@ The report "VAT Declaration Article 11 Malta" fills the boxes from the invoices 
 - **Interest and penalties**: interest for each month or part of a month in which the tax remains unpaid (art. 21(4)) at the rate of S.L. 406.19; 20% of an understated tax (art. 37A); 10 euro for every month of a late declaration, at most 120 euro (art. 38(2)(a)); the penalty of art. 39(2) for a late application for the registration.
 - **Recapitulative statement**: required of persons registered under Article 10 (art. 30(2)). For a person registered under Article 11 with a number under Article 12, "the submission of a recapitulative statement shall not be required" (services notes, scenario 2). Until 2024 every taxable person submitted it (art. 30(3) as then in force).
 
-A category of Article 12 names the origin, the kind and the rate: "VAT Art 12 EU services", "VAT Art 12 Non-EU services" at 18%, 5% and 12%, "VAT Art 12 EU goods" and "VAT Art 12 EU goods for re-sale" at 18% and 5%, and "VAT Art 12 EU capital goods 18%". Its template books the VAT on 5960 Non-recoverable VAT and deducts the same amount on 2220 Output VAT Reverse Charge, so that the invoice total stays the amount payable to the supplier; for a fixed asset the first row is booked on the fixed asset account of the asset, as for the return of Article 10 ([vat.md](vat.md), "Non-deductible VAT in the books"). A payment to the Commissioner is a debit on 2220.
+A category of Article 12 names the origin, the kind and the rate: "VAT Art 12 EU services", "VAT Art 12 Non-EU services" at 18%, 12%, 7% and 5%, "VAT Art 12 EU goods", "VAT Art 12 EU goods for re-sale" and "VAT Art 12 EU capital goods" at 18% and 5%; every item of the Eighth Schedule at 7% and 12% is a service. Its template books the VAT on 5960 Non-recoverable VAT and deducts the same amount on 2220 Output VAT Reverse Charge, so that the invoice total stays the amount payable to the supplier; for a fixed asset the first row is booked on the fixed asset account of the asset, as for the return of Article 10 ([vat.md](vat.md), "Non-deductible VAT in the books"). A purchase with lines at several rates carries the category of one rate and, on each line at another rate, the Item Tax Template of that rate ([vat.md](vat.md), "Lines at several rates"); the notice holds its VAT as booked. A payment to the Commissioner is a debit on 2220.
 
 The report "VAT Article 12 Malta" lists the purchases of a calendar year as in the notice of payment, with the due date of each, applies the debits on 2220 from vouchers other than Purchase Invoices to them in the order of the due dates, and totals the three lines of the annual declaration.
 

@@ -9,7 +9,17 @@ from frappe import _
 from frappe.utils import flt
 
 from malta_compliance.vat import books
-from malta_compliance.vat.return_form import BASE_ONLY, FINAL, LINES, RESULT, SECTION, SUB, TAX_ONLY, money
+from malta_compliance.vat.return_form import (
+	BASE_ONLY,
+	FINAL,
+	LINES,
+	RESULT,
+	SECTION,
+	SUB,
+	TAX_ONLY,
+	invoice_count,
+	money,
+)
 
 INDENT = {SECTION: 0, SUB: 2, FINAL: 0, RESULT: 0}
 # Names listed in a note before the rest is counted.
@@ -115,8 +125,8 @@ def notes(data: books.ReturnData) -> list[str]:
 			data.company,
 			frappe.format(data.from_date, {"fieldtype": "Date"}),
 			frappe.format(data.to_date, {"fieldtype": "Date"}),
-			len(result.counted),
-			len(result.outside),
+			invoice_count(result.counted),
+			invoice_count(result.outside),
 			"VAT No return box",
 		)
 	]
