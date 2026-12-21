@@ -16,6 +16,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
 from malta_compliance.vat.categories import (
+	ARTICLE_11_BY_TITLE,
+	ARTICLE_12_BY_TITLE,
 	BASE,
 	DIRECTION,
 	INPUT,
@@ -174,7 +176,8 @@ class Invoice:
 	"""A submitted invoice of the period. base is the net total in company currency; output_vat is the VAT charged on
 	a sale or self-charged on a purchase, input_vat the VAT deducted; rates are the rates of its VAT rows computed on
 	the net total (a row holding an amount, ERPNext's "Actual", has none). parts: its lines grouped by the rate
-	applied to them, empty for an invoice without such VAT rows."""
+	applied to them, empty for an invoice without such VAT rows. corrected: the tax category of the invoice a credit
+	note or debit note corrects."""
 
 	doctype: str
 	name: str
@@ -186,6 +189,7 @@ class Invoice:
 	input_vat: int = 0
 	rates: tuple[float, ...] = ()
 	parts: tuple[Part, ...] = ()
+	corrected: str = ""
 
 
 @dataclass
@@ -193,14 +197,16 @@ class Result:
 	"""amounts: [tax base, tax amount] per line key, the tax amount exact on a box or sub-line and in whole cents on a
 	subtotal and on boxes 17, 26 and 42. entries: the invoices of each line with their tax base
 	and booked VAT, on the sub-line where one receives them. outside: invoices of the category without a return
-	box; unknown: invoices without a category of the return. booked: the VAT payable of the counted invoices as
-	booked, which the VAT accounts hold."""
+	box; unknown: invoices without a category of the return. other_registration: credit notes and debit notes with the
+	category of the invoice they correct, one of a registration under Article 11 or Article 12. booked: the VAT payable
+	of the counted invoices as booked, which the VAT accounts hold."""
 
 	amounts: dict[str, list]
 	entries: dict[str, list[tuple[Invoice, int, int]]] = field(default_factory=dict)
 	counted: list[Invoice] = field(default_factory=list)
 	outside: list[Invoice] = field(default_factory=list)
 	unknown: list[Invoice] = field(default_factory=list)
+	other_registration: list[Invoice] = field(default_factory=list)
 	notes: list[str] = field(default_factory=list)
 	booked: int = 0
 
@@ -294,7 +300,9 @@ def compute(
 	result = Result(amounts={line.key: [0, 0] for line in LINES})
 	for whole in invoices:
 		if TARGETS.get(whole.category or "") is None:
-			result.unknown.append(whole)
+			small = whole.category in ARTICLE_11_BY_TITLE or whole.category in ARTICLE_12_BY_TITLE
+			other = small and whole.corrected == whole.category
+			(result.other_registration if other else result.unknown).append(whole)
 			continue
 		for invoice in pieces(whole, result.notes):
 			_count(result, invoice)

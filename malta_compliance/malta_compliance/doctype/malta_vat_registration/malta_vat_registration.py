@@ -8,7 +8,7 @@ from malta_compliance.vat import oss_rules, registration
 
 class MaltaVATRegistration(Document):
 	"""VAT registrations of a company: under Article 10 or Article 11 with the dates of each, under Article 12 beside
-	Article 11, under the Union scheme beside Article 10 or Article 12, and the option for the place of supply in the
+	Article 11, under the Union scheme beside Article 10 or Article 12, and the options for the place of supply in the
 	customer's Member State. The reports "VAT Declaration Article 11 Malta", "VAT Article 12 Malta", "OSS Return
 	Malta" and "Place of Supply Threshold Malta" read it (docs/vat-articles-11-12.md, docs/oss.md)."""
 
@@ -54,9 +54,9 @@ class MaltaVATRegistration(Document):
 			first, last = registration.bounds(row)
 			if first < oss_rules.SCHEMES[0].first:
 				frappe.throw(
-					_("Row {0}: the Union scheme starts on {1}; enter the first day of the registration.").format(
-						row.idx, oss_rules.SCHEMES[0].first
-					)
+					_(
+						"Row {0}: the Union scheme starts on {1}; enter the first day of the registration."
+					).format(row.idx, oss_rules.SCHEMES[0].first)
 				)
 			gap = registration.uncovered(self, first, last, registration.IDENTIFIED)
 			if gap:
@@ -68,20 +68,27 @@ class MaltaVATRegistration(Document):
 				)
 
 	def validate_option(self):
-		if not self.option_from:
-			if self.option_to:
-				frappe.throw(_("The option has an end but no first day."))
-			return
-		first = getdate(self.option_from)
-		if self.option_notified and first < oss_rules.option_earliest(getdate(self.option_notified)):
-			frappe.throw(
-				_("The option applies at the earliest {0} days after the notice, from {1}.").format(
-					oss_rules.OPTION_NOTICE_DAYS, oss_rules.option_earliest(getdate(self.option_notified))
+		for label, fields in (
+			(_("services"), registration.SERVICES_OPTION),
+			(_("goods"), registration.GOODS_OPTION),
+		):
+			notified, first, last = (self.get(fieldname) for fieldname in fields)
+			if not first:
+				if last:
+					frappe.throw(_("The option for {0} has an end but no first day.").format(label))
+				continue
+			first = getdate(first)
+			if notified and first < oss_rules.option_earliest(getdate(notified)):
+				frappe.throw(
+					_(
+						"The option for {0} applies at the earliest {1} days after the notice, from {2}."
+					).format(
+						label, oss_rules.OPTION_NOTICE_DAYS, oss_rules.option_earliest(getdate(notified))
+					)
 				)
-			)
-		if self.option_to and getdate(self.option_to) < oss_rules.option_last_binding_day(first):
-			frappe.throw(
-				_("The option binds for {0} calendar years, until {1} at least.").format(
-					oss_rules.OPTION_YEARS, oss_rules.option_last_binding_day(first)
+			if last and getdate(last) < oss_rules.option_last_binding_day(first):
+				frappe.throw(
+					_("The option for {0} binds for {1} calendar years, until {2} at least.").format(
+						label, oss_rules.OPTION_YEARS, oss_rules.option_last_binding_day(first)
+					)
 				)
-			)

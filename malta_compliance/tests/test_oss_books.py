@@ -168,9 +168,8 @@ class TestOSSBooks(unittest.TestCase):
 		self.assertTrue(frappe.db.exists("Sales Taxes and Charges Template", f"{UNION} - VSU"))
 		rates = {(r.state, r.first.year) for r in oss_books.rates()}
 		self.assertTrue(any(state == "DE" for state, _year in rates))
-		self.assertEqual(
-			frappe.db.get_value("Sales Invoice Item", {"parent": self.de}, SUPPLY_KIND_FIELD), TBE
-		)
+		(facts,) = oss_books.rows_facts(oss_books.item_rows([self.de]), {})
+		self.assertEqual(facts["kind"], TBE)
 
 	def test_registration_checks(self):
 		record = registration.get(self.company)

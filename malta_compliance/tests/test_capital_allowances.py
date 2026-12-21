@@ -6,6 +6,7 @@ Run: bench --site <test site> run-tests --module malta_compliance.tests.test_cap
 """
 
 import unittest
+from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
@@ -19,7 +20,8 @@ from frappe.utils import flt, getdate
 from malta_compliance.assets import allowance, rules, selfcheck
 from malta_compliance.setup import capital_allowances
 from malta_compliance.setup.company import ensure_chart_accounts, setup_company
-from malta_compliance.setup.vat import account
+from malta_compliance.setup.vat import EXEMPTION_FIELD, EXEMPTION_ITEM_FIELD, SUPPLY_KIND_FIELD, account
+from malta_compliance.vat.oss_rules import GOODS, SERVICES, WITHOUT_CREDIT
 
 COMPUTER = "CA 01 Computers and Electronic Equipment"
 SOFTWARE = "CA 02 Computer Software"
@@ -27,7 +29,12 @@ VEHICLE = "CA 03 Motor Vehicles"
 AIRCRAFT = "CA 07 Aircraft Airframes, Engines, Overhauls and Interiors"
 IP = "CA IP Intellectual Property"
 BUILDING = "CA IB Industrial Buildings and Structures"
+LAND = "CA Land"
+# The fields of the VAT facts of an Item (setup/vat.py).
+VAT_FACTS = (SUPPLY_KIND_FIELD, EXEMPTION_FIELD, EXEMPTION_ITEM_FIELD)
 CUSTOMER = "MC Test Customer"
+# Tax category of a sale in Malta, required at the submission of a Sales Invoice of a company under Article 10.
+MALTA_18 = "VAT Box 18/23 Malta 18%"
 
 
 def make_company(abbr: str, first_year: int = 2020) -> str:
@@ -99,6 +106,7 @@ def sell(company: str, asset_name: str, date: str, amount: float):
 			"posting_date": date,
 			"set_posting_time": 1,
 			"due_date": date,
+			"tax_category": MALTA_18,
 			"items": [
 				{
 					"item_code": asset.item_code,
@@ -155,6 +163,86 @@ class TestSetup(unittest.TestCase):
 
 	def test_selfcheck(self):
 		selfcheck.run()
+
+	def vat_facts(self, names) -> dict:
+		rows = frappe.get_all("Item", filters={"name": ["in", list(names)]}, fields=["name", *VAT_FACTS])
+		return {row.name: tuple(row.get(field) or "" for field in VAT_FACTS) for row in rows}
+
+	def test_setup_creates_the_items_with_their_vat_facts(self):
+		"""The Items are deleted and created again inside a savepoint, with commits disabled, and rolled back."""
+		names = [name for name, *_ in capital_allowances.CATEGORIES]
+		frappe.db.savepoint("mc_setup_items")
+		try:
+			with patch.object(frappe.local.db, "commit"):
+				frappe.db.delete("Item", {"name": ["in", names]})
+				self.assertEqual(self.vat_facts(names), {})
+				result = capital_allowances.setup_capital_allowances(self.company, create_fields=False)
+				created = self.vat_facts(names)
+		finally:
+			frappe.db.rollback(save_point="mc_setup_items")
+			for name in names:
+				frappe.clear_document_cache("Item", name)
+		self.assertEqual(result["items"], 21)
+		expected = dict.fromkeys(names, ("", "", ""))
+		expected.update(
+			{
+				SOFTWARE: (SERVICES, "", ""),
+				IP: (SERVICES, "", ""),
+				BUILDING: ("", WITHOUT_CREDIT, "item 1(2)"),
+				LAND: ("", WITHOUT_CREDIT, "item 1(2)"),
+			}
+		)
+		self.assertEqual(created, expected)
+
+	def test_setup_creates_the_fields_before_the_items(self):
+		calls = []
+		with (
+			patch.object(capital_allowances, "ensure_custom_fields", lambda: calls.append("fields")),
+			patch.object(capital_allowances.vat, "ensure_custom_fields", lambda: calls.append("vat fields")),
+			patch.object(capital_allowances, "ensure_item", lambda name: calls.append(name) or 0),
+		):
+			capital_allowances.setup_capital_allowances(self.company)
+		self.assertEqual(calls[:3], ["fields", "vat fields", capital_allowances.CATEGORIES[0][0]])
+		self.assertEqual(len(calls), 2 + len(capital_allowances.CATEGORIES))
+
+	def test_patch_fills_empty_vat_facts_of_the_items(self):
+		from malta_compliance.patches.v0_5 import capital_allowance_items
+
+		names = (SOFTWARE, IP, BUILDING, LAND)
+		saved = {name: frappe.db.get_value("Item", name, list(VAT_FACTS), as_dict=True) for name in names}
+		try:
+			frappe.db.set_value("Item", SOFTWARE, SUPPLY_KIND_FIELD, "")
+			frappe.db.set_value("Item", IP, SUPPLY_KIND_FIELD, GOODS)
+			frappe.db.set_value("Item", BUILDING, {EXEMPTION_FIELD: "", EXEMPTION_ITEM_FIELD: ""})
+			frappe.db.set_value("Item", LAND, {EXEMPTION_FIELD: "", EXEMPTION_ITEM_FIELD: "item 1(1)"})
+			capital_allowance_items.execute()
+			self.assertEqual(
+				self.vat_facts(names),
+				{
+					SOFTWARE: (SERVICES, "", ""),
+					IP: (GOODS, "", ""),
+					BUILDING: ("", WITHOUT_CREDIT, "item 1(2)"),
+					LAND: ("", "", "item 1(1)"),
+				},
+			)
+			self.assertEqual(capital_allowances.fill_vat_facts(), [])
+			frappe.db.set_value("Item", SOFTWARE, SUPPLY_KIND_FIELD, "")
+			self.assertEqual(capital_allowances.fill_vat_facts(), [SOFTWARE])
+		finally:
+			for name, values in saved.items():
+				frappe.db.set_value("Item", name, values)
+			frappe.db.commit()
+
+	def test_patch_creates_the_fields_before_the_facts(self):
+		from malta_compliance.patches.v0_5 import capital_allowance_items
+
+		calls = []
+		with (
+			patch.object(capital_allowances.vat, "ensure_custom_fields", lambda: calls.append("vat fields")),
+			patch.object(capital_allowances, "fill_vat_facts", lambda: calls.append("facts")),
+		):
+			capital_allowance_items.execute()
+		self.assertEqual(calls, ["vat fields", "facts"])
 
 	def test_patch_on_company_of_version_0_2(self):
 		"""A company set up with the chart of 0.2.0 receives the new accounts, the category rows and the Items."""

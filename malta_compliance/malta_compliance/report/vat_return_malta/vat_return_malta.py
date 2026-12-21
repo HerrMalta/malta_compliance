@@ -136,6 +136,13 @@ def notes(data: books.ReturnData) -> list[str]:
 				listed([i.name for i in result.unknown])
 			)
 		)
+	if result.other_registration:
+		lines.append(
+			_(
+				"Not in the return, a credit note or debit note with the tax category of the invoice it corrects, one "
+				"of a registration under Article 11 or Article 12: {0}."
+			).format(listed([i.name for i in result.other_registration]))
+		)
 	if data.drafts:
 		lines.append(
 			_("Drafts dated in the period, not in the return until submitted: {0}.").format(

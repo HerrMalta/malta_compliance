@@ -23,6 +23,8 @@ from malta_compliance.vat import registration
 from malta_compliance.vat.categories import ARTICLE_11, ARTICLE_12
 
 CUSTOMER = "MC Test Customer"
+# A business customer in another Member State, for the services whose VAT the customer pays there.
+EU_CUSTOMER = ("MC Test EU Customer", "DE999999998", "Germany")
 SUPPLIER = "MC Test Supplier"
 YEARS = list(range(2020, 2032))
 SERVICES_MALTA = "VAT Art 11 Box 2 Services in Malta"
@@ -34,7 +36,15 @@ A12_EU_SERVICES = "VAT Art 12 EU services 18%"
 A12_NON_EU_SERVICES = "VAT Art 12 Non-EU services 18%"
 A12_STOCK = "VAT Art 12 EU goods for re-sale 5%"
 TEMPLATE = "Purchase Taxes and Charges Template"
-TAX_FIELDS = ("category", "add_deduct_tax", "charge_type", "account_head", "rate", "description", "cost_center")
+TAX_FIELDS = (
+	"category",
+	"add_deduct_tax",
+	"charge_type",
+	"account_head",
+	"rate",
+	"description",
+	"cost_center",
+)
 
 
 def ensure_party(doctype: str, name: str) -> None:
@@ -44,7 +54,34 @@ def ensure_party(doctype: str, name: str) -> None:
 	frappe.get_doc({"doctype": doctype, f"{field}_name": name, f"{field}_type": "Company"}).insert()
 
 
-def sale(tag: str, company: str, date: str, category: str, amount: float, income: str) -> None:
+def ensure_eu_customer() -> str:
+	"""The customer of EU_CUSTOMER with its VAT number and billing address."""
+	name, number, country = EU_CUSTOMER
+	if not frappe.db.exists("Customer", name):
+		frappe.get_doc(
+			{"doctype": "Customer", "customer_name": name, "customer_type": "Company", "tax_id": number}
+		).insert()
+	if not frappe.db.get_value(
+		"Dynamic Link", {"link_doctype": "Customer", "link_name": name, "parenttype": "Address"}
+	):
+		frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": name,
+				"address_type": "Billing",
+				"address_line1": "Street 1",
+				"city": "City",
+				"country": country,
+				"is_primary_address": 1,
+				"links": [{"link_doctype": "Customer", "link_name": name}],
+			}
+		).insert()
+	return name
+
+
+def sale(
+	tag: str, company: str, date: str, category: str, amount: float, income: str, customer: str = CUSTOMER
+) -> None:
 	"""Submitted Sales Invoice without VAT rows, unless an invoice with the tag exists."""
 	remark = f"MC vat test {tag}"
 	if frappe.db.exists("Sales Invoice", {"remarks": remark, "docstatus": 1}):
@@ -53,14 +90,19 @@ def sale(tag: str, company: str, date: str, category: str, amount: float, income
 		{
 			"doctype": "Sales Invoice",
 			"company": company,
-			"customer": CUSTOMER,
+			"customer": customer,
 			"posting_date": date,
 			"set_posting_time": 1,
 			"due_date": date,
 			"tax_category": category,
 			"remarks": remark,
 			"items": [
-				{"item_code": SERVICE_ITEM, "qty": 1, "rate": amount, "income_account": account(company, income)}
+				{
+					"item_code": SERVICE_ITEM,
+					"qty": 1,
+					"rate": amount,
+					"income_account": account(company, income),
+				}
 			],
 		}
 	)
@@ -132,7 +174,7 @@ class TestVATRegistration(unittest.TestCase):
 		ensure_party("Customer", CUSTOMER)
 		ensure_party("Supplier", SUPPLIER)
 		sale("malta 1", cls.company, "2030-02-01", SERVICES_MALTA, 5000, "4300")
-		sale("eu 1", cls.company, "2030-03-01", SERVICES_EU, 2000, "4100")
+		sale("eu 1", cls.company, "2030-03-01", SERVICES_EU, 2000, "4100", ensure_eu_customer())
 		sale("malta 2", cls.company, "2030-09-15", SERVICES_MALTA, 31000, "4300")
 		purchase("stock", cls.company, "2030-02-10", STOCK, 400)
 		purchase("capital", cls.company, "2030-03-10", CAPITAL, 999)
@@ -201,7 +243,9 @@ class TestVATRegistration(unittest.TestCase):
 		)
 		invoices = [r for r in rows if r.get("kind") == "invoice"]
 		self.assertEqual(len(invoices), 6)
-		self.assertEqual(sorted(r["amount"] for r in invoices), [210.0, 400.0, 999.0, 2000.0, 5000.0, 31000.0])
+		self.assertEqual(
+			sorted(r["amount"] for r in invoices), [210.0, 400.0, 999.0, 2000.0, 5000.0, 31000.0]
+		)
 
 	def test_5_article_12(self):
 		_columns, rows, note = vat_article_12_malta.execute(
@@ -220,7 +264,9 @@ class TestVATRegistration(unittest.TestCase):
 		self.assertEqual(str(notices[1]["invoice_date"]), "2030-03-30")
 		row = by_key(rows)
 		total = row["notices_total"]
-		self.assertEqual((total["value"], total["vat"], total["paid"], total["open"]), (350.0, 37.0, 20.0, 17.0))
+		self.assertEqual(
+			(total["value"], total["vat"], total["paid"], total["open"]), (350.0, 37.0, 20.0, 17.0)
+		)
 		self.assertEqual((row["eu_services"]["value"], row["eu_services"]["vat"]), (100.0, 18.0))
 		self.assertEqual((row["non_eu_services"]["value"], row["non_eu_services"]["vat"]), (50.0, 9.0))
 		self.assertEqual((row["acquisitions"]["value"], row["acquisitions"]["vat"]), (200.0, 10.0))
@@ -241,7 +287,8 @@ class TestVATRegistration(unittest.TestCase):
 					"doctype": "Malta VAT Registration",
 					"company": self.company,
 					"registrations": [
-						{"article": article, "from_date": first, "to_date": last} for article, first, last in rows
+						{"article": article, "from_date": first, "to_date": last}
+						for article, first, last in rows
 					],
 				}
 			)
@@ -272,9 +319,9 @@ class TestVATRegistration(unittest.TestCase):
 		self.assertFalse(frappe.db.exists(TEMPLATE, f"{A12_EU_SERVICES} - VTN"))
 
 	def test_9_company_without_a_record(self):
-		company = setup_company(
-			company_name="MC Test VNR", abbr="VNR", vat_article=11, fiscal_years=YEARS
-		)["company"]
+		company = setup_company(company_name="MC Test VNR", abbr="VNR", vat_article=11, fiscal_years=YEARS)[
+			"company"
+		]
 		frappe.delete_doc("Malta VAT Registration", company, force=True)
 		for module in (vat_declaration_article_11_malta, vat_article_12_malta):
 			with self.assertRaises(frappe.ValidationError):

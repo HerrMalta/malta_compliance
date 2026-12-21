@@ -1,8 +1,8 @@
 """Return of the Union scheme for a calendar quarter (Mini One Stop Shop until 2021-06-30, One Stop Shop from
-2021-07-01), computed from the sales booked with a tax category of the Union scheme (categories.UNION_SCHEME): per
-Member State of consumption and rate the taxable amount and the VAT of the supplies of the quarter, the corrections
-of earlier quarters, the balance per Member State and the total payable (docs/oss.md). Imports no Frappe; amounts
-are cents of the euro, exact as booked (Regulation (EU) No 282/2011 art. 60).
+2021-07-01), computed from the lines booked with a tax category of the Union scheme (categories.UNION_SCHEME): per
+Member State where they take place and rate the taxable amount and the VAT of the supplies of the quarter, the
+corrections of earlier quarters, the balance per Member State and the total payable (docs/oss.md). Imports no Frappe;
+amounts are cents of the euro, exact as booked (Regulation (EU) No 282/2011 art. 60).
 """
 
 from collections import defaultdict
@@ -12,7 +12,7 @@ from datetime import date
 from malta_compliance.vat import oss_rules
 from malta_compliance.vat.categories import UNION_GOODS as GOODS
 from malta_compliance.vat.categories import UNION_SERVICES as SERVICES
-from malta_compliance.vat.oss_rules import MALTA
+from malta_compliance.vat.oss_rules import MALTA, OUTSIDE_EU
 
 PARTS = ((SERVICES, "Services supplied from Malta"), (GOODS, "Goods dispatched or transported from Malta"))
 STANDARD = "standard"
@@ -21,9 +21,12 @@ REDUCED = "reduced"
 
 @dataclass(frozen=True)
 class Sale:
-	"""A submitted sales invoice or credit note with a category of the Union scheme. part: SERVICES or GOODS. state:
-	VAT code of the Member State of consumption. net and vat: the taxable amount and the VAT of that state, negative
-	on a credit note. against and against_date: the invoice a credit note corrects and its posting date."""
+	"""The lines of a submitted sales invoice, credit note or debit note with a category of the Union scheme taking
+	place in one state at one rate. part: SERVICES or GOODS. state: VAT code of the Member State of consumption, MALTA
+	or OUTSIDE_EU for lines taking place there, "" when unknown. net and vat: the taxable amount and the VAT of the
+	lines, negative on a credit note. against: the invoice a credit note or debit note corrects; against_date: the
+	posting date of the supply it corrects. undecided: the reason why the app does not decide the place, for lines
+	entered under the customer's country. note: a further note on the lines."""
 
 	doctype: str
 	name: str
@@ -37,6 +40,8 @@ class Sale:
 	against: str | None = None
 	against_date: date | None = None
 	currency: str = "EUR"
+	undecided: str = ""
+	note: str = ""
 
 
 @dataclass(frozen=True)
@@ -119,12 +124,20 @@ def applied_rate(rate: Rate | None, net: int, vat: int) -> tuple[str | None, flo
 
 
 def compute(sales: list[Sale], rates: list[Rate], year: int, number: int) -> Return:
-	"""The return of the quarter from the sales posted in it."""
+	"""The return of the quarter from the sales posted in it, without those of a net amount and a VAT of 0. The rate of a
+	line correcting a sale is the one in force on the date of that sale."""
 	first, last = oss_rules.quarter_bounds(year, number)
 	result = Return(year, number, oss_rules.scheme(last))
 	for sale in sorted(sales, key=lambda s: (s.posting_date, s.name)):
-		if not first <= sale.posting_date <= last:
+		if not first <= sale.posting_date <= last or not (sale.net or sale.vat):
 			continue
+		if sale.note:
+			result.notes.append(f"{sale.name}: {sale.note}.")
+		if sale.undecided:
+			result.notes.append(
+				f"{sale.name}: place of supply not decided ({sale.undecided.removeprefix(f'{sale.name}: ')}); taken "
+				f"from the customer's country{f', {sale.state}' if sale.state else ''}."
+			)
 		if not sale.state:
 			result.notes.append(f"{sale.name}: no Member State of consumption (customer country); not counted.")
 			continue
@@ -132,6 +145,11 @@ def compute(sales: list[Sale], rates: list[Rate], year: int, number: int) -> Ret
 			result.notes.append(
 				f"{sale.name}: a supply taking place in Malta is declared in the VAT return, not in the Union "
 				"scheme; not counted."
+			)
+			continue
+		if sale.state == OUTSIDE_EU:
+			result.notes.append(
+				f"{sale.name}: a supply taking place outside the EU is not declared in the Union scheme; not counted."
 			)
 			continue
 		if sale.currency != "EUR":
@@ -147,11 +165,12 @@ def compute(sales: list[Sale], rates: list[Rate], year: int, number: int) -> Ret
 		if sale.against_date and sale.against_date < first:
 			correct(result, sale)
 			continue
-		kind, value = applied_rate(rates_on(rates, sale.state, sale.posting_date), sale.net, sale.vat)
+		on = sale.against_date or sale.posting_date
+		kind, value = applied_rate(rates_on(rates, sale.state, on), sale.net, sale.vat)
 		if kind is None:
 			result.notes.append(
 				f"{sale.name}: VAT {money(sale.vat)} on {money(sale.net)} matches no rate of {sale.state} on "
-				f"{sale.posting_date.isoformat()} in Malta OSS VAT Rate; shown without a rate type."
+				f"{on.isoformat()} in Malta OSS VAT Rate; shown without a rate type."
 			)
 			value = round(sale.vat * 100 / sale.net, 2) if sale.net else None
 		key = (sale.part, sale.state, kind or "", value)
@@ -166,12 +185,13 @@ def compute(sales: list[Sale], rates: list[Rate], year: int, number: int) -> Ret
 				f"{state}: the supplies of the quarter ({part}) are negative; the part of the return on supplies "
 				"cannot be negative."
 			)
+	result.notes = list(dict.fromkeys(result.notes))
 	return result
 
 
 def correct(result: Return, sale: Sale) -> None:
-	"""A credit note for a sale of an earlier quarter: a correction in this return, an amendment of a return of the
-	Mini One Stop Shop, or outside the scheme after the correction period."""
+	"""A credit note or debit note for a sale of an earlier quarter: a correction in this return, an amendment of a
+	return of the Mini One Stop Shop, or outside the scheme after the correction period."""
 	original = oss_rules.quarter(sale.against_date)
 	if oss_rules.scheme(sale.against_date).amend_original:
 		result.amendments.append((sale, original))

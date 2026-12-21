@@ -4,7 +4,7 @@ small enterprise and of the acquisitions threshold (rules.py, docs/vat-articles-
 amounts are cents of the company currency, which is the euro.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from malta_compliance.vat import rules
@@ -26,7 +26,10 @@ DIRECTION_OF = {"Sales Invoice": SALES, "Purchase Invoice": PURCHASE}
 class Document:
 	"""A submitted invoice. amount: the total as invoiced of a sale; of a purchase the total payable to the supplier
 	plus the VAT self-charged under Article 12, which is its cost. net: the net total. vat: the VAT self-charged.
-	invoice_date: the date of the supplier's invoice, where it differs from the posting date."""
+	invoice_date: the date of the supplier's invoice, when it differs from the posting date. capital_assets: of a
+	sale, the net amount of its lines of fixed assets, left out of the turnover whatever the category. beside_malta and
+	beside_outside: of a sale of a capital asset, the net amount of its other lines taking place in Malta and outside
+	it, counted towards the turnover."""
 
 	doctype: str
 	name: str
@@ -37,6 +40,9 @@ class Document:
 	net: int = 0
 	vat: int = 0
 	invoice_date: date | None = None
+	capital_assets: int = 0
+	beside_malta: int = 0
+	beside_outside: int = 0
 
 
 @dataclass
@@ -97,17 +103,24 @@ def declaration(documents: list[Document]) -> Declaration:
 	return result
 
 
-def is_turnover(document: Document, version: rules.SmallEnterprise) -> bool:
-	"""Whether a sale counts towards the turnover measured against the limits of the version."""
+def turnover_amount(document: Document, version: rules.SmallEnterprise) -> int:
+	"""The part of a sale counted towards the turnover measured against the limits of the version: its amount without
+	its lines of fixed assets, because "Disposals of the tangible or intangible capital assets of a taxable person shall
+	not be taken into account" (Sixth Schedule, definition 3(2)). Of an invoice with a category of the sale of a capital
+	asset only the other lines count. A supply outside Malta counts unless the version is domestic."""
 	category = ARTICLE_11_BY_TITLE.get(document.category)
-	if not category or not category.turnover or DIRECTION_OF.get(document.doctype) != SALES:
-		return False
-	return category.turnover == TURNOVER_MALTA or not version.domestic
+	if not category or DIRECTION_OF.get(document.doctype) != SALES:
+		return 0
+	if not category.turnover:
+		return document.beside_malta + (0 if version.domestic else document.beside_outside)
+	if category.turnover != TURNOVER_MALTA and version.domestic:
+		return 0
+	return document.amount - document.capital_assets
 
 
 def turnover(documents: list[Document], first: date, last: date, version: rules.SmallEnterprise) -> int:
 	"""Turnover of the invoices posted from first to last."""
-	return sum(d.amount for d in documents if first <= d.posting_date <= last and is_turnover(d, version))
+	return sum(turnover_amount(d, version) for d in documents if first <= d.posting_date <= last)
 
 
 def quarter_start(on: date) -> date:
@@ -182,7 +195,7 @@ def limit_tests(
 def calendar_year_tests(
 	documents: list[Document], year: int, activity: str, version: rules.SmallEnterprise
 ) -> list[LimitTest]:
-	counted = [d for d in documents if is_turnover(d, version)]
+	counted = [replace(d, amount=turnover_amount(d, version)) for d in documents]
 	tests = []
 	for tested, limit, below in (
 		(year, version.stay_limit(activity), version.stay_below),

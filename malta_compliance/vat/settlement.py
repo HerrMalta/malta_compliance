@@ -26,6 +26,7 @@ def create_settlement(filters, filed_payable) -> str:
 			_("The Journal Entry fields of the VAT settlement are missing; run the migration of the site.")
 		)
 	filters = frappe._dict(frappe.parse_json(filters) if isinstance(filters, str) else filters)
+	frappe.has_permission("Company", "read", filters.company, throw=True)
 	from_date, to_date = books.period(filters)
 	data = books.vat_return(filters.company, from_date, to_date)
 	problems = blocking(data)

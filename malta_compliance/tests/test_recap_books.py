@@ -10,9 +10,17 @@ import unittest
 
 import frappe
 
-from malta_compliance.malta_compliance.report.recapitulative_statement_malta import recapitulative_statement_malta
+from malta_compliance.malta_compliance.report.recapitulative_statement_malta import (
+	recapitulative_statement_malta,
+)
 from malta_compliance.setup.company import setup_company
-from malta_compliance.setup.vat import SUPPLY_KIND_FIELD, TRIANGULAR_FIELD, account
+from malta_compliance.setup.vat import (
+	DISPATCHED_FIELD,
+	SUPPLY_KIND_FIELD,
+	TRANSPORT_END_FIELD,
+	TRIANGULAR_FIELD,
+	account,
+)
 from malta_compliance.vat import recap_books
 from malta_compliance.vat.oss_rules import GOODS, SERVICES
 
@@ -68,7 +76,12 @@ def sale(tag: str, company: str, date: str, code: str, lines: dict, submit: bool
 			"tax_category": BOX_1,
 			"remarks": remark,
 			"items": [
-				{"item_code": ITEMS[kind], "qty": sign, "rate": amount, "income_account": account(company, "4300")}
+				{
+					"item_code": ITEMS[kind],
+					"qty": sign,
+					"rate": amount,
+					"income_account": account(company, "4300"),
+				}
 				for kind, amount in lines.items()
 			],
 			**extra,
@@ -88,7 +101,9 @@ def entry(tag: str, company: str, **values) -> str:
 	existing = frappe.db.get_value(recap_books.ENTRY_DOCTYPE, {"description": tag, "docstatus": 1})
 	if existing:
 		return existing
-	doc = frappe.get_doc({"doctype": recap_books.ENTRY_DOCTYPE, "company": company, "description": tag, **values})
+	doc = frappe.get_doc(
+		{"doctype": recap_books.ENTRY_DOCTYPE, "company": company, "description": tag, **values}
+	)
 	doc.insert()
 	doc.submit()
 	return doc.name
@@ -109,10 +124,26 @@ class TestRecapBooks(unittest.TestCase):
 		cls.company = cls.setup["company"]
 		ensure_items()
 		cls.services = sale("de services", cls.company, "2026-07-02", "DE", {SERVICES: 1000})
-		cls.mixed = sale("de mixed", cls.company, "2026-08-03", "DE", {GOODS: 400, SERVICES: 100})
-		cls.triangular = sale("at triangular", cls.company, "2026-08-10", "AT", {GOODS: 700}, **{TRIANGULAR_FIELD: 1})
+		# The goods go to Germany: an intra-Community supply (VAT Act, Fifth Schedule, Part One, item 3(1)).
+		cls.mixed = sale(
+			"de mixed",
+			cls.company,
+			"2026-08-03",
+			"DE",
+			{GOODS: 400, SERVICES: 100},
+			**{DISPATCHED_FIELD: 1, TRANSPORT_END_FIELD: "Germany"},
+		)
+		cls.triangular = sale(
+			"at triangular", cls.company, "2026-08-10", "AT", {GOODS: 700}, **{TRIANGULAR_FIELD: 1}
+		)
 		cls.credit = sale(
-			"de credit", cls.company, "2026-09-01", "DE", {SERVICES: 200}, is_return=1, return_against=cls.services
+			"de credit",
+			cls.company,
+			"2026-09-01",
+			"DE",
+			{SERVICES: 200},
+			is_return=1,
+			return_against=cls.services,
 		)
 		cls.later = sale("de october", cls.company, "2026-10-01", "DE", {SERVICES: 50})
 		cls.draft = sale("de draft", cls.company, "2026-09-15", "DE", {SERVICES: 10}, submit=False)
@@ -135,12 +166,16 @@ class TestRecapBooks(unittest.TestCase):
 		)
 
 	def report(self, **filters):
-		return recapitulative_statement_malta.execute(frappe._dict(company=self.company, **FILTERS, **filters))
+		return recapitulative_statement_malta.execute(
+			frappe._dict(company=self.company, **FILTERS, **filters)
+		)
 
 	def test_setup(self):
 		self.assertTrue(frappe.get_meta("Sales Invoice").has_field(TRIANGULAR_FIELD))
 		self.assertTrue(frappe.db.exists("Report", "Recapitulative Statement Malta"))
-		self.assertEqual(frappe.db.get_value(recap_books.ENTRY_DOCTYPE, self.transfer, "vat_number"), "IT99999999999")
+		self.assertEqual(
+			frappe.db.get_value(recap_books.ENTRY_DOCTYPE, self.transfer, "vat_number"), "IT99999999999"
+		)
 
 	def test_entry_checks(self):
 		for number in ("MT12345678", "GR123456789", "123456789"):
@@ -174,7 +209,11 @@ class TestRecapBooks(unittest.TestCase):
 		lines = [row for row in rows if row["kind"] == "line"]
 		self.assertEqual(
 			[(row["vat_number"], row["triangular"], row["goods"], row["services"]) for row in lines],
-			[("ATU99999999", "YES", 700.0, 0.0), ("DE999999999", "NO", 400.0, 900.0), ("IT99999999999", "NO", 1500.0, 0.0)],
+			[
+				("ATU99999999", "YES", 700.0, 0.0),
+				("DE999999999", "NO", 400.0, 900.0),
+				("IT99999999999", "NO", 1500.0, 0.0),
+			],
 		)
 		self.assertEqual([row["country"] for row in lines], ["AUSTRIA", "GERMANY", "ITALY"])
 		total = next(row for row in rows if row["kind"] == "total")

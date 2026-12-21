@@ -36,7 +36,7 @@ The record "Malta VAT Registration" of a company holds these registrations with 
 ### From 2025
 
 - **Limit**: the "Domestic annual turnover" of the preceding calendar year is "not more than the Domestic threshold" at the application (Sixth Schedule, Part One, item 1), and a registered person continues to qualify "where his turnover during a calendar year does not exceed the Domestic threshold", losing the qualification "on the date the Domestic threshold is exceeded within a calendar year" (item 3). The Domestic threshold is 35,000 euro (definition 5).
-- **Turnover**: "the total annual turnover from supplies of goods and services, exclusive of VAT, made by a taxable person taking place within Malta during a calendar year" (definition 4). It consists of the supplies that would be taxed if made by a person registered under Article 10, the exempt with credit transactions of items 1, 3, 5, 6, 7 and 8(1) of Part One of the Fifth Schedule, and immovable property, financial and insurance transactions unless ancillary (definition 3(1)). Disposals of capital assets are left out (definition 3(2)). "Only supplies which take place in Malta for VAT purposes" count (guidelines, p. 2).
+- **Turnover**: "the total annual turnover from supplies of goods and services, exclusive of VAT, made by a taxable person taking place within Malta during a calendar year" (definition 4). It consists of the supplies that would be taxed if made by a person registered under Article 10, the exempt with credit transactions of items 1, 3, 5, 6, 7 and 8(1) of Part One of the Fifth Schedule, and immovable property, financial and insurance transactions unless ancillary (definition 3(1)). "Disposals of the tangible or intangible capital assets of a taxable person shall not be taken into account for the purposes of calculating the turnover referred to in sub-item (1)" (definition 3(2)). "Only supplies which take place in Malta for VAT purposes" count (guidelines, p. 2).
 - **Leaving**: the person applies for the cancellation within 15 days of the date on which it no longer qualifies (art. 11(5)(b)); the cancellation applies "from the first day of the calendar month following" that date (art. 11(7)), and the registration under Article 10 takes effect on the date of the cancellation (art. 10(6)(c) and (7a)). A person that does not apply is liable to a penalty of at most 500 euro (art. 40).
 
 ### Until 2024
@@ -73,16 +73,25 @@ The report "VAT Declaration Article 11 Malta" fills the boxes from the invoices 
 | Category | Box | Turnover of the limit |
 |---|---|---|
 | VAT Art 11 Box 1 Sale of goods | 1 | counted |
-| VAT Art 11 Box 1 Sale of capital asset | 1 | not counted |
+| VAT Art 11 Box 1 Sale of capital asset (a tangible asset) | 1 | not counted, except the other lines of the invoice |
+| VAT Art 11 Box 1 Goods outside Malta (goods installed or located abroad, [place-of-supply.md](place-of-supply.md)) | 1 | counted until 2024 |
 | VAT Art 11 Box 2 Services in Malta | 2 | counted |
+| VAT Art 11 Box 2 Sale of capital asset (an intangible asset) | 2 | not counted, except the other lines of the invoice |
 | VAT Art 11 Box 2 Services EU business customer liable | 2 | counted until 2024 |
 | VAT Art 11 Box 2 Services outside Malta | 2 | counted until 2024 |
+| VAT Art 11 Box 2 Services Union scheme, VAT Art 11 Box 1 Goods distance sales Union scheme (net total, [oss.md](oss.md)) | 2, 1 | counted until 2024 |
 | VAT Art 11 Box 3 Stock for re-sale, and "from EU" | 3 | |
 | VAT Art 11 Box 4 Capital assets, and "from EU" | 4 | |
 | VAT Art 11 EU goods | none | |
 | VAT Art 12 EU goods for re-sale 18% and 5% | 3 | |
 | VAT Art 12 EU capital goods 18% and 5% | 4 | |
 | VAT No return box, and the other categories of Article 12 | none | |
+
+The turnover of the limit leaves out every line of a fixed asset at its net amount, whatever the tax category of the invoice and wherever the line takes place. The mark "Is Fixed Asset" of the invoice row decides, written by ERPNext when the invoice was saved; a later change of the Item leaves the turnover unchanged. "Disposals of the tangible or intangible capital assets of a taxable person shall not be taken into account for the purposes of calculating the turnover referred to in sub-item (1)" (Sixth Schedule, definition 3(2)); until 2024 the turnover excluded "the sale or disposal of fixed assets" (item 4(1)).
+
+Definition 3(2) names the disposals of capital assets only. In an invoice of a category "Sale of capital asset" with at least one line of a fixed asset, the other lines, such as goods sold together with a used machine, therefore count towards the turnover: a line taking place in Malta always, a line taking place outside Malta until 2024, and a line whose place is not decided as one in Malta. An invoice of these categories without such a line counts 0. The amount of the box is the whole invoice in every case.
+
+A sale of a fixed asset outside Malta carries the category of its place ([place-of-supply.md](place-of-supply.md)), as any other sale: it stays in the box of its kind, in the OSS return when declared in the Union scheme and, until 2024, in the recapitulative statement when the customer in another Member State pays the VAT. With "Show Invoices" the column "Capital Assets" shows the amount of the lines of fixed assets of each invoice, and the column "Turnover" the amount counted towards the turnover. The report shows a row or a name of an invoice only when the user may read it; the boxes and the tests count every invoice, and the note states the number of rows left out.
 
 ## Self-charged VAT under Article 12
 
@@ -121,7 +130,8 @@ Points that no source states, with the reading applied by the app and its ground
 | Due date of the annual declaration of Article 12 | 15 March of the following year | Art. 30A leaves the date to the form; the date of the Article 11 declaration is applied |
 | Supplies in boxes 1 and 2 | Every sale of the economic activity, with the supplies taking place outside Malta | The declaration relates "to his economic activity" (art. 30(1)) and is a "Statement of Sales/Purchases"; the limit of 35,000 euro alone is restricted to supplies in Malta |
 | Amounts in boxes 3 and 4 | The amount paid, with the VAT in it; a purchase under Article 12 at its net total plus the self-charged VAT | A person registered under Article 11 deducts no VAT, so the VAT is part of the cost of the purchase |
-| Sale of a capital asset | In box 1, outside the turnover of the limit | Box 1 holds the sale of goods; definition 3(2) of the Sixth Schedule leaves disposals of capital assets out of the turnover |
+| Sale of a capital asset | A tangible asset in box 1, an intangible asset in box 2, both outside the turnover of the limit | Box 1 holds the sale of goods and box 2 the provision of services; "an assignment of any rights over property or of any intangible property whether or not it is the subject of a document establishing title is a supply of services" (Second Schedule, item 3(2)); definition 3(2) of the Sixth Schedule leaves the disposals of "tangible or intangible capital assets" out of the turnover |
+| Other lines on the invoice of the sale of a capital asset | Counted towards the turnover of the limit by their own place of supply; a line whose place is not decided counts as one in Malta | Definition 3(2) of the Sixth Schedule names the disposals of capital assets only; no source addresses an invoice holding both |
 | Supplies between the date the limit is exceeded and the registration under Article 10 | Without VAT | The cancellation applies from the first day of the following month (art. 11(7)) and the registration under Article 10 from the date of the cancellation (art. 10(7a)); item 16(1) of the Fifth Schedule, Part Two, exempts the supplies of a person "entitled to be so registered", and no guidance states the treatment of these days |
 | Exempt purchases in the notice and the declaration of Article 12 | Left out | The forms hold services "on which VAT is due in Malta" and acquisitions "on which VAT is paid in Malta" |
 | Start of the limits of Act X of 2003 | 2004-05-01 | The Act came into force by a notice in the Gazette. Act II of 2004 amends the article 19 of the original Act with effect from 2004-01-01, and L.N. 158 of 2004 prescribes the forms of the new articles from 2004-05-01, the accession date |

@@ -1,11 +1,12 @@
 """Reads the books of a company for the VAT return of a period (return_form): the submitted invoices with their VAT
 rows and their lines grouped by the rate applied to them (ERPNext's Item Wise Tax Detail), the held drafts, the
-movements of the VAT accounts in the General Ledger and the settlement entries (settlement.py). Opening invoices are left out. Settlement entries carry their period in the Journal Entry fields
-FROM_FIELD and TO_FIELD (setup/vat.py) and are left out of the ledger check.
+movements of the VAT accounts in the General Ledger and the settlement entries (settlement.py). Opening invoices are
+left out. Settlement entries carry their period in the Journal Entry fields FROM_FIELD and TO_FIELD (setup/vat.py) and
+are left out of the ledger check, as are the corrections of invoices of a registration under Article 11 or Article 12.
 """
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 import frappe
@@ -119,9 +120,19 @@ def vat_return(
 		docs = frappe.get_all(
 			doctype,
 			filters={**dated, "docstatus": 1, "is_opening": ["!=", "Yes"]},
-			fields=["name", "posting_date", PARTY_FIELD[doctype], "tax_category", "base_net_total"],
+			fields=[
+				"name",
+				"posting_date",
+				PARTY_FIELD[doctype],
+				"tax_category",
+				"base_net_total",
+				"is_return",
+				"return_against",
+				*(["is_debit_note"] if doctype == "Sales Invoice" else []),
+			],
 			order_by="posting_date, name",
 		)
+		corrected = corrected_categories(doctype, docs)
 		taxes, lines, details = defaultdict(list), defaultdict(list), defaultdict(list)
 		if docs:
 			names = [d.name for d in docs]
@@ -160,12 +171,18 @@ def vat_return(
 			invoice, posted, rows_ignored = read_invoice(
 				doctype, doc, taxes[doc.name], key_of, union, lines[doc.name], details[doc.name]
 			)
+			invoice = replace(invoice, corrected=corrected.get(doc.name, ""))
 			invoices.append(invoice)
 			expected[(doctype, doc.name)] = posted
 			ignored += rows_ignored
 	result = return_form.compute(invoices, adjustment_vat_department, adjustment_registered_person, credit_bf)
 	counted = {(i.doctype, i.name) for i in result.counted}
-	moved = ledger(company, from_date, to_date, accounts)
+	apart = {(i.doctype, i.name) for i in result.other_registration}
+	moved = {
+		voucher: by_account
+		for voucher, by_account in ledger(company, from_date, to_date, accounts).items()
+		if voucher not in apart
+	}
 	data = ReturnData(company, from_date, to_date, accounts, result, drafts, ignored)
 	data.differences = differences(moved, {k: v for k, v in expected.items() if k in counted})
 	cleared = {accounts[key]: key for key in CLEARED}
@@ -177,6 +194,31 @@ def vat_return(
 	data.movements = {key: movements[key] for key in CLEARED}
 	data.settlements = settlements(company, accounts, from_date, to_date)
 	return data
+
+
+def corrected_invoices(docs: list) -> dict[str, str]:
+	"""The name of the invoice each credit note and debit note among the invoices corrects."""
+	return {
+		doc.name: doc.return_against
+		for doc in docs
+		if doc.return_against and (cint(doc.is_return) or cint(doc.get("is_debit_note")))
+	}
+
+
+def corrected_categories(doctype: str, docs: list) -> dict[str, str]:
+	"""The tax category of the invoice each credit note and debit note among the invoices corrects."""
+	against = corrected_invoices(docs)
+	if not against:
+		return {}
+	categories = dict(
+		frappe.get_all(
+			doctype,
+			filters={"name": ["in", list(set(against.values()))], "docstatus": 1},
+			fields=["name", "tax_category"],
+			as_list=True,
+		)
+	)
+	return {name: categories.get(original) or "" for name, original in against.items()}
 
 
 def read_invoice(

@@ -1,8 +1,11 @@
 """Capital allowance setup of a company: custom fields, the Asset Categories of the Maltese rules with their accounts,
-one fixed-asset Item per category and a default Location. Idempotent: existing records are left as they are, nothing
-is renamed or deleted. Legal basis: docs/capital-allowances.md; periods and rates come from assets/rules.py.
+one fixed-asset Item per category with its VAT facts (vat_facts) and a default Location. Idempotent: existing records
+are left as they are, nothing is renamed or deleted. Legal basis: docs/capital-allowances.md; periods and rates come
+from assets/rules.py.
 
-Custom fields are created first, because adding a column commits the open transaction in MariaDB.
+Custom fields are created first, because adding a column commits the open transaction in MariaDB. An Item written
+before the fields of setup/vat.py exist is created without its VAT facts; the patch v0_5.capital_allowance_items
+writes them afterwards.
 """
 
 import frappe
@@ -10,6 +13,8 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils.nestedset import get_root_of
 
 from malta_compliance.assets import rules
+from malta_compliance.setup import vat
+from malta_compliance.vat.oss_rules import SERVICES, WITHOUT_CREDIT
 
 ITEM_GROUP = "Capital Allowance Assets"
 ACCUMULATED_ACCOUNT = "1590"
@@ -52,6 +57,14 @@ CATEGORIES = (
 	("CA IB Industrial Buildings and Structures", INDUSTRIAL_BUILDING, 0, "1580", "6120", 0),
 	("CA Land", "", 0, "1585", "", 0),
 )
+
+# Categories of intangible assets, whose assignment is a supply of services (VAT Act, Second Schedule, item 3(2)):
+# their Items carry the kind Services.
+INTANGIBLE = ("CA 02 Computer Software", "CA IP Intellectual Property")
+# Categories of immovable property, whose transfer is exempt without credit (VAT Act, Fifth Schedule, Part Two, item
+# 1(2)): their Items carry this exemption.
+IMMOVABLE = ("CA IB Industrial Buildings and Structures", "CA Land")
+IMMOVABLE_EXEMPTION_ITEM = "item 1(2)"
 
 LEGAL_REFERENCES = {
 	INTELLECTUAL_PROPERTY: "ITA art. 14(1)(m)",
@@ -224,9 +237,11 @@ def after_install() -> None:
 
 def setup_capital_allowances(company: str, create_fields: bool = True) -> dict:
 	"""Creates the missing categories, their account rows for the company, the Items and a Location. Requires the
-	accounts of chart_self_employed.json in the company (company.ensure_chart_accounts)."""
+	accounts of chart_self_employed.json in the company (company.ensure_chart_accounts). create_fields: create the
+	custom fields of this module and of setup/vat.py first."""
 	if create_fields:
 		ensure_custom_fields()
+		vat.ensure_custom_fields()
 	categories = [ensure_category(company, row) for row in CATEGORIES]
 	ensure_item_group()
 	items = [ensure_item(name) for name, *_ in CATEGORIES]
@@ -316,6 +331,30 @@ def ensure_item_group() -> None:
 		).insert(ignore_permissions=True)
 
 
+def vat_facts(category: str) -> dict:
+	"""The values of the VAT fields on the Item of a category: the kind Services for INTANGIBLE, the exemption with
+	its item for IMMOVABLE, none for the others."""
+	if category in INTANGIBLE:
+		return {vat.SUPPLY_KIND_FIELD: SERVICES}
+	if category in IMMOVABLE:
+		return {vat.EXEMPTION_FIELD: WITHOUT_CREDIT, vat.EXEMPTION_ITEM_FIELD: IMMOVABLE_EXEMPTION_ITEM}
+	return {}
+
+
+def fill_vat_facts() -> list[str]:
+	"""Writes vat_facts on the existing Items of INTANGIBLE and IMMOVABLE whose fields of these facts are all empty;
+	a value set on the Item stays. Returns the names of the changed Items."""
+	changed = []
+	for category in (*INTANGIBLE, *IMMOVABLE):
+		facts = vat_facts(category)
+		current = frappe.db.get_value("Item", category, list(facts), as_dict=True)
+		if current is None or any(current.get(field) for field in facts):
+			continue
+		frappe.db.set_value("Item", category, facts)
+		changed.append(category)
+	return changed
+
+
 def ensure_item(category: str) -> int:
 	if frappe.db.exists("Item", category):
 		return 0
@@ -333,6 +372,7 @@ def ensure_item(category: str) -> int:
 			"include_item_in_manufacturing": 0,
 			"is_sales_item": 1,
 			"is_purchase_item": 1,
+			**vat_facts(category),
 		}
 	).insert(ignore_permissions=True)
 	return 1

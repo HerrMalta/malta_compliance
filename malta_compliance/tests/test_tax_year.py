@@ -18,6 +18,7 @@ from malta_compliance.setup.company import setup_company
 from malta_compliance.setup.vat import account
 from malta_compliance.tax import books
 from malta_compliance.tax import year as tax_year
+from malta_compliance.tests.test_invoice_copies import form_copy
 
 TAXPAYER = "MC Test Taxpayer"
 
@@ -230,3 +231,17 @@ class TestMaltaTaxYear(unittest.TestCase):
 			make_year(2029, companies=[{"company": self.own}, {"company": self.own}])
 		with self.assertRaises(frappe.ValidationError):
 			make_year(2029, pt_reduced=1, pt_reduced_total=100)
+
+	def test_9_duplicate_for_another_year(self):
+		"""The payments of a year are left out of its duplicate, whose basis year the user changes."""
+		paid = {"posting_date": "2030-04-30", "kind": tax_year.CLASS2, "person": "Self", "amount": 900}
+		source = make_year(2030, payments=[paid])
+		try:
+			self.assertEqual(tax_year.payment_total(source, tax_year.CLASS2), 900)
+			for doc in (form_copy(source, amend=False), frappe.copy_doc(source, ignore_no_copy=False)):
+				doc.basis_year = "2031"
+				doc.insert()
+				self.assertEqual(tax_year.payment_total(doc, tax_year.CLASS2), 0)
+				doc.delete()
+		finally:
+			source.delete()

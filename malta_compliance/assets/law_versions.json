@@ -1,4 +1,8 @@
 {
+ "eli/act/2025/9": {
+  "sha256": "b6b8caf18217176b6b9f8977bc9ec5f766bc201539e9cd733413147c52ce0032",
+  "version": "published"
+ },
  "eli/cap/123": {
   "sha256": "9bd748c7dcf0921bee803642a21b54631cc022120c81cdebf21cf30fd2483aeb",
   "version": "20260310"
@@ -14,6 +18,34 @@
  "eli/cap/406": {
   "sha256": "3c69496e90119c46126e80f55b524a56b54a9a5fee36bb68aa5bc6d143d095ca",
   "version": "20261001"
+ },
+ "eli/const": {
+  "sha256": "bbe77fdb6398f98ba01c4d3e4c6d12b44c90b2597e02772683e4f1b9d89c2030",
+  "version": "20260728"
+ },
+ "eli/ln/2009/133": {
+  "sha256": "49bef7c5ff6142636abe8c36504fee05044dea21c49bad753015ea8fc5e943fc",
+  "version": "published"
+ },
+ "eli/ln/2010/533": {
+  "sha256": "41be6a3ba4c871a2b82ce0204b40286941555293f63384383e13f1c3c8514855",
+  "version": "published"
+ },
+ "eli/ln/2018/297": {
+  "sha256": "4e6af6ed8076904485e1878fe98228dbaffbfa1a5951e7713fe7e8dcaf58bcc7",
+  "version": "published"
+ },
+ "eli/ln/2019/250": {
+  "sha256": "4e002a1f45ce7b5b37e37ed869ee578e7110258c77f03847b9be8f8e358d2391",
+  "version": "published"
+ },
+ "eli/ln/2020/220": {
+  "sha256": "45a7634be92997437b805b65fe69c34ed6dc2a700f23587cd18643ca35c80d21",
+  "version": "published"
+ },
+ "eli/ln/2024/344": {
+  "sha256": "a1bacaf0ffbf74b1211c546f4781c1ef9436d34fca90b0c19c7aa2ab20aa610e",
+  "version": "published"
  },
  "eli/sl/123.1": {
   "sha256": "4818a3fe9b9318b348622040060f82711feacf253198c6288eeba86766dd977a",

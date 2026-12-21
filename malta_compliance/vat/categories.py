@@ -372,16 +372,28 @@ class Article12Category:
 
 ARTICLE_11 = (
 	Article11Category("VAT Art 11 Box 1 Sale of goods", SALES, "1", TURNOVER_MALTA),
-	# A disposal of a capital asset is outside the turnover (Sixth Schedule, definition 3(2)).
+	# The disposal of a tangible capital asset is outside the turnover (Sixth Schedule, definition 3(2)).
 	Article11Category("VAT Art 11 Box 1 Sale of capital asset", SALES, "1"),
 	Article11Category("VAT Art 11 Box 2 Services in Malta", SALES, "2", TURNOVER_MALTA),
+	# The disposal of an intangible capital asset is a supply of services (Second Schedule, item 3(2)) outside the
+	# turnover (Sixth Schedule, definition 3(2)).
+	Article11Category("VAT Art 11 Box 2 Sale of capital asset", SALES, "2"),
 	Article11Category(
-		"VAT Art 11 Box 2 Services EU business customer liable", SALES, "2", TURNOVER_OUTSIDE, eu_customer=True
+		"VAT Art 11 Box 2 Services EU business customer liable",
+		SALES,
+		"2",
+		TURNOVER_OUTSIDE,
+		eu_customer=True,
 	),
 	Article11Category("VAT Art 11 Box 2 Services outside Malta", SALES, "2", TURNOVER_OUTSIDE),
+	# Goods whose supply takes place outside Malta, such as goods installed abroad or located abroad when handed over
+	# (Third Schedule, Part One, items 1 and 2).
+	Article11Category("VAT Art 11 Box 1 Goods outside Malta", SALES, "1", TURNOVER_OUTSIDE),
 	# Sales taking place in another Member State declared in the Union scheme, with a VAT identification number
 	# under Article 12 (docs/oss.md, "Readings").
-	Article11Category("VAT Art 11 Box 2 Services Union scheme", SALES, "2", TURNOVER_OUTSIDE, union_scheme=True),
+	Article11Category(
+		"VAT Art 11 Box 2 Services Union scheme", SALES, "2", TURNOVER_OUTSIDE, union_scheme=True
+	),
 	Article11Category(
 		"VAT Art 11 Box 1 Goods distance sales Union scheme", SALES, "1", TURNOVER_OUTSIDE, union_scheme=True
 	),
@@ -411,3 +423,5 @@ ARTICLE_12 = (
 
 ARTICLE_11_BY_TITLE = {category.title: category for category in ARTICLE_11}
 ARTICLE_12_BY_TITLE = {category.title: category for category in ARTICLE_12}
+# The sales outside the turnover: "Sale of capital asset" of box 1 and box 2.
+CAPITAL_ASSET_SALES = tuple(c.title for c in ARTICLE_11 if c.direction == SALES and not c.turnover)

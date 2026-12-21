@@ -1,5 +1,5 @@
 """The VAT registrations of a company from its record "Malta VAT Registration": the registration under Article 10
-or Article 11 on a date, a registration under Article 12 or the Union scheme beside it, the option for the place of
+or Article 11 on a date, a registration under Article 12 or the Union scheme beside it, the options for the place of
 supply in the customer's Member State, and the first known day of a registration. A row without a first day applies
 from before the books, a row without a last day until further notice.
 """
@@ -22,6 +22,10 @@ EXCLUSIVE = ((ARTICLE_10, ARTICLE_11), (ARTICLE_10, ARTICLE_12))
 # Registrations giving the VAT identification number used in the Union scheme (Regulation (EU) No 282/2011 art.
 # 57e; docs/oss.md, "Readings").
 IDENTIFIED = (ARTICLE_10, ARTICLE_12)
+# Fields (notice, first day, last day) of the options for the place of supply in the customer's Member State: of the
+# services of the Third Schedule, Part Two, item 10(4) and of distance sales of goods, Part One, item 4(5)(c).
+SERVICES_OPTION = ("option_notified", "option_from", "option_to")
+GOODS_OPTION = ("goods_option_notified", "goods_option_from", "goods_option_to")
 
 
 def get(company: str):
@@ -100,16 +104,26 @@ def recap_monthly(doc) -> bool:
 	return doc.get("recap_basis") == RECAP_MONTHLY
 
 
-def option_periods(doc) -> list[tuple[date | None, date | None]]:
-	"""The option for the place of supply in the customer's Member State as (first, last), or none."""
-	if not doc.get("option_from"):
+def option_periods(doc, fields: tuple[str, str, str] = SERVICES_OPTION) -> list[tuple]:
+	"""The option of the fields (SERVICES_OPTION or GOODS_OPTION) for the place of supply in the customer's Member
+	State as (first, last, date of the notice), last and notice None when empty; or none."""
+	notified, first, last = fields
+	if not doc.get(first):
 		return []
-	return [(getdate(doc.option_from), getdate(doc.option_to) if doc.get("option_to") else None)]
+	return [
+		(
+			getdate(doc.get(first)),
+			getdate(doc.get(last)) if doc.get(last) else None,
+			getdate(doc.get(notified)) if doc.get(notified) else None,
+		)
+	]
 
 
 def uncovered(doc, first: date, last: date, articles: tuple[str, ...]) -> date | None:
 	"""The first day from first to last that no row of the articles covers, or None."""
-	covering = sorted((bounds(row) for row in doc.registrations if row.article in articles), key=lambda b: b[0])
+	covering = sorted(
+		(bounds(row) for row in doc.registrations if row.article in articles), key=lambda b: b[0]
+	)
 	day = first
 	for start, end in covering:
 		if start > day:

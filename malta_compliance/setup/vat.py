@@ -1,11 +1,9 @@
-"""Malta VAT setup: the tax categories of vat/categories.py, per company the sales and purchase tax templates of a
-registration under Article 10 or the purchase tax templates of a registration under Article 12, the sales templates
-of the Union scheme, the Item Tax Templates of the Maltese rates for lines at another rate than their invoice's
-category, the record "Malta VAT Registration" of a company, the Journal Entry fields of the VAT
-settlement (vat/settlement.py) and the fields of the place of supply (docs/oss.md): the kind of supply of an Item
-and of a Sales Invoice Item, and on a Sales Invoice the dispatch of goods from Malta, the evidence of the
-customer's location and the triangular trade of the recapitulative statement. An Article 11 company charges no VAT
-and books purchases gross, so its own categories have no templates, except those of the Union scheme."""
+"""Malta VAT setup: the tax categories of vat/categories.py; per company the tax templates of its registrations and of
+the Union scheme, the Item Tax Templates of the Maltese rates and the record "Malta VAT Registration"; the Journal
+Entry fields of the VAT settlement (vat/settlement.py); and the fields of the facts of a sale on Item, Sales Invoice,
+Sales Invoice Item and Customer (docs/place-of-supply.md). An Article 11 company charges no VAT and books purchases
+gross, so its own categories have no templates, except those of the Union scheme.
+"""
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -31,13 +29,117 @@ SUPPLY_KIND_FIELD = "mc_supply_kind"
 DISPATCHED_FIELD = "mc_dispatched_from_malta"
 EVIDENCE_FIELD = "mc_location_evidence"
 TRIANGULAR_FIELD = "mc_triangular_trade"
+SERVICE_RULE_FIELD = "mc_service_rule"
+SPECIAL_GOODS_FIELD = "mc_special_goods"
+EXEMPTION_FIELD = "mc_exemption"
+EXEMPTION_ITEM_FIELD = "mc_exemption_item"
+PLACE_COUNTRY_FIELD = "mc_place_country"
+VIRTUAL_FIELD = "mc_virtual"
+TRANSPORT_END_FIELD = "mc_transport_end"
+INSTALLED_FIELD = "mc_installed"
+PROOF_FIELD = "mc_business_proof"
+AS_INVOICED_FIELD = "mc_tax_as_invoiced"
+CUSTOMER_COUNTRY_FIELD = "mc_customer_country"
+# Fields of the facts of an item, on Item and Sales Invoice Item.
+ITEM_FACTS = (SERVICE_RULE_FIELD, SPECIAL_GOODS_FIELD, EXEMPTION_FIELD, EXEMPTION_ITEM_FIELD)
+# Fields written by the submission of a Sales Invoice and read on a submitted invoice only: on a Sales Invoice Item
+# by the field entered by the user, on the Sales Invoice the customer's country and the proof of business status.
+STORED_FACTS = {f: f.replace("mc_", "mc_stored_", 1) for f in (SUPPLY_KIND_FIELD, *ITEM_FACTS)}
+STORED_COUNTRY_FIELD = "mc_stored_customer_country"
+STORED_PROOF_FIELD = "mc_stored_business_proof"
 # Options of the kind of supply, with an empty first option.
 KIND_OPTIONS = "\n".join(("", *oss_rules.KINDS))
 SUPPLY_KIND_DESCRIPTION = (
 	"Kind of supply for the place of supply to consumers in other Member States (VAT Act, Third Schedule): "
 	"telecommunications, broadcasting or electronic services such as software and its updates supplied over the "
-	"internet, goods, or other services. Empty: Goods for a stock item, otherwise Services."
+	"internet, goods, or other services. Empty: Goods for a stock item or a fixed-asset Item, otherwise Services. An "
+	"intangible asset is set to Services; the setup sets it on the Items CA 02 Computer Software and CA IP "
+	"Intellectual Property."
 )
+# Description of each fact on a Sales Invoice Item.
+ROW_DESCRIPTION = (
+	"Entered for a row differing from its Item. Empty: the value of the Item at the submission. A row of a credit note "
+	"or debit note has the value of the row it corrects; the entered values name that row when no link to it exists."
+)
+
+
+def item_fields() -> list[dict]:
+	"""The fields of the kind of supply and of the facts of an item, on Item and Sales Invoice Item."""
+	return [
+		{
+			"fieldname": SUPPLY_KIND_FIELD,
+			"label": "Malta Supply Kind",
+			"fieldtype": "Select",
+			"options": KIND_OPTIONS,
+			"insert_after": "is_stock_item",
+			"description": SUPPLY_KIND_DESCRIPTION,
+		},
+		{
+			"fieldname": SERVICE_RULE_FIELD,
+			"label": "Malta Place of Supply Rule",
+			"fieldtype": "Select",
+			"options": "\n".join(("", *oss_rules.SERVICE_RULES)),
+			"insert_after": SUPPLY_KIND_FIELD,
+			"description": "For a service other than a telecommunications, broadcasting or electronic service: the "
+			"item of the VAT Act, Third Schedule, Part Two deciding its place of supply. Empty: the general rule.",
+		},
+		{
+			"fieldname": SPECIAL_GOODS_FIELD,
+			"label": "Malta Special Goods",
+			"fieldtype": "Select",
+			"options": "\n".join(("", *oss_rules.SPECIAL_GOODS)),
+			"insert_after": SERVICE_RULE_FIELD,
+			"description": "For goods with a rule of their own on the place of supply or outside the rule on distance "
+			"sales (VAT Act, Third Schedule, Part One, items 3 to 5).",
+		},
+		{
+			"fieldname": EXEMPTION_FIELD,
+			"label": "Malta VAT Exemption",
+			"fieldtype": "Select",
+			"options": "\n".join(("", *oss_rules.EXEMPTIONS)),
+			"insert_after": SPECIAL_GOODS_FIELD,
+			"description": "Exemption of a supply in Malta: Fifth Schedule, Part One (with credit) or Part Two "
+			"(without credit). Exports and intra-Community supplies follow from the transport on the Sales Invoice. "
+			"The setup sets Exempt without credit, item 1(2), on the Items CA IB Industrial Buildings and Structures "
+			"and CA Land.",
+		},
+		{
+			"fieldname": EXEMPTION_ITEM_FIELD,
+			"label": "Malta VAT Exemption Item",
+			"fieldtype": "Data",
+			"insert_after": EXEMPTION_FIELD,
+			"mandatory_depends_on": f"eval:doc.{EXEMPTION_FIELD}",
+			"description": "Item of the Fifth Schedule granting the exemption, such as item 9.",
+		},
+	]
+
+
+def row_fields() -> list[dict]:
+	"""The fields of item_fields on a Sales Invoice Item and the fields of STORED_FACTS, shown on a submitted invoice. No
+	field is fetched from the Item: a duplicate or an amendment of the invoice keeps a fetched value like an entered
+	one."""
+	entered = [
+		{**row, "fetch_from": "", "fetch_if_empty": 0, "description": ROW_DESCRIPTION}
+		for row in item_fields()
+	]
+	entered[0]["insert_after"] = "item_group"
+	stored, after = [], EXEMPTION_ITEM_FIELD
+	for row in entered:
+		stored.append(
+			{
+				"fieldname": STORED_FACTS[row["fieldname"]],
+				"label": f"{row['label']} at the Submission",
+				"fieldtype": "Data",
+				"insert_after": after,
+				"depends_on": "eval:doc.docstatus > 0",
+				"read_only": 1,
+				"no_copy": 1,
+				"description": "Written by each submission; a later change of the Item leaves it unchanged.",
+			}
+		)
+		after = STORED_FACTS[row["fieldname"]]
+	return [*entered, *stored]
+
 
 CUSTOM_FIELDS = {
 	"Journal Entry": [
@@ -60,26 +162,16 @@ CUSTOM_FIELDS = {
 			"description": "Last day of the VAT return period settled by this entry",
 		},
 	],
-	"Item": [
+	"Item": item_fields(),
+	"Sales Invoice Item": row_fields(),
+	"Customer": [
 		{
-			"fieldname": SUPPLY_KIND_FIELD,
-			"label": "Malta Supply Kind",
-			"fieldtype": "Select",
-			"options": KIND_OPTIONS,
-			"insert_after": "is_stock_item",
-			"description": SUPPLY_KIND_DESCRIPTION,
-		}
-	],
-	"Sales Invoice Item": [
-		{
-			"fieldname": SUPPLY_KIND_FIELD,
-			"label": "Malta Supply Kind",
-			"fieldtype": "Select",
-			"options": KIND_OPTIONS,
-			"insert_after": "item_group",
-			"fetch_from": f"item_code.{SUPPLY_KIND_FIELD}",
-			"fetch_if_empty": 1,
-			"description": SUPPLY_KIND_DESCRIPTION,
+			"fieldname": PROOF_FIELD,
+			"label": "Proof of Business Status Held",
+			"fieldtype": "Check",
+			"insert_after": "tax_id",
+			"description": "For a customer established outside the Community without a VAT number: a certificate of "
+			"its tax authority or other proof that it is a taxable person (Regulation (EU) No 282/2011, art. 18(3)).",
 		}
 	],
 	"Sales Invoice": [
@@ -89,15 +181,17 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Section Break",
 			"insert_after": "company_contact_person",
 			"collapsible": 1,
-			"description": "Place of supply to consumers in other Member States (docs/oss.md of the app Malta Compliance).",
+			"description": "Place of supply and tax treatment of the sale (docs/place-of-supply.md of the app Malta "
+			"Compliance).",
 		},
 		{
 			"fieldname": DISPATCHED_FIELD,
-			"label": "Goods Dispatched from Malta to the Customer",
+			"label": "Goods Dispatched by the Seller",
 			"fieldtype": "Check",
 			"insert_after": "mc_place_of_supply_section",
-			"description": "Goods dispatched or transported by or for the seller from Malta to the customer in another "
-			"Member State: a distance sale when the customer is a consumer.",
+			"description": "Goods dispatched or transported by or for the seller to the customer: a distance sale "
+			"when the customer is a consumer in another Member State, an export when the transport ends outside the "
+			"Community.",
 		},
 		{
 			"fieldname": EVIDENCE_FIELD,
@@ -118,9 +212,102 @@ CUSTOM_FIELDS = {
 			"to this customer in a third Member State, who is designated as liable for the VAT (VAT Act, Third "
 			"Schedule, Part Three, item 2(2)). The recapitulative statement lists them with Triangular Trade YES.",
 		},
+		{
+			"fieldname": PLACE_COUNTRY_FIELD,
+			"label": "Country of the Place of Supply",
+			"fieldtype": "Link",
+			"options": "Country",
+			"default": "Malta",
+			"insert_after": TRIANGULAR_FIELD,
+			"description": "Country where the goods are when handed over or when their transport begins, or, for a "
+			"service with a rule of its own, where the property lies, the event, work or transport takes place, the "
+			"means of transport is put at the customer's disposal or the underlying transaction takes place.",
+		},
+		{
+			"fieldname": TRANSPORT_END_FIELD,
+			"label": "Country Where the Transport Ends",
+			"fieldtype": "Link",
+			"options": "Country",
+			"insert_after": PLACE_COUNTRY_FIELD,
+			"description": "For transported goods. Empty with Goods Dispatched by the Seller: the customer's country. "
+			"Set without it: the customer transports the goods.",
+		},
+		{
+			"fieldname": INSTALLED_FIELD,
+			"label": "Goods Installed or Assembled by or for the Seller",
+			"fieldtype": "Check",
+			"insert_after": TRANSPORT_END_FIELD,
+			"description": "The supply takes place where the goods are installed or assembled (VAT Act, Third "
+			"Schedule, Part One, item 2).",
+		},
+		{
+			"fieldname": VIRTUAL_FIELD,
+			"label": "Streamed or Virtual",
+			"fieldtype": "Check",
+			"insert_after": INSTALLED_FIELD,
+			"description": "The event or activity is streamed or otherwise made virtually available (VAT Act, Third "
+			"Schedule, Part Two, item 6, provisos).",
+		},
+		{
+			"fieldname": PROOF_FIELD,
+			"label": "Proof of Business Status Held",
+			"fieldtype": "Check",
+			"insert_after": VIRTUAL_FIELD,
+			"no_copy": 1,
+			"description": "For a customer established outside the Community without a VAT number: proof that it is "
+			"a taxable person (Regulation (EU) No 282/2011, art. 18(3)). The mark on the Customer applies without it.",
+		},
+		{
+			"fieldname": AS_INVOICED_FIELD,
+			"label": "Tax as Invoiced",
+			"fieldtype": "Check",
+			"insert_after": PROOF_FIELD,
+			"description": "Submits the invoice with its tax category when the place of supply asks for another; the "
+			"report Place of Supply Threshold Malta lists it with the expected category.",
+		},
+		{
+			"fieldname": CUSTOMER_COUNTRY_FIELD,
+			"label": "Customer's Country",
+			"fieldtype": "Link",
+			"options": "Country",
+			"insert_after": AS_INVOICED_FIELD,
+			"allow_on_submit": 1,
+			"no_copy": 1,
+			"description": "On an invoice without a billing address: the customer's country, ahead of the customer's "
+			"primary address and of the evidence. On a submitted invoice: the correction of Customer's Country at the "
+			"Submission.",
+		},
+		{
+			"fieldname": STORED_COUNTRY_FIELD,
+			"label": "Customer's Country at the Submission",
+			"fieldtype": "Link",
+			"options": "Country",
+			"insert_after": CUSTOMER_COUNTRY_FIELD,
+			"depends_on": "eval:doc.docstatus > 0",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "Written by each submission: the country of the billing address, else the country entered "
+			"in Customer's Country, else that of the customer's primary address or of the evidence. A later change of "
+			"the address leaves it unchanged.",
+		},
+		{
+			"fieldname": STORED_PROOF_FIELD,
+			"label": "Proof of Business Status at the Submission",
+			"fieldtype": "Check",
+			"insert_after": STORED_COUNTRY_FIELD,
+			"hidden": 1,
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "Written by each submission; a proof removed from the Customer later leaves it unchanged.",
+		},
 	],
 }
 
+# The fields state facts for the app and are no part of the invoice to the customer. The print of Frappe reads print_hide
+# only and prints a hidden field as well.
+for _doctype in ("Sales Invoice", "Sales Invoice Item"):
+	for _field in CUSTOM_FIELDS[_doctype]:
+		_field["print_hide"] = 1
 
 # Description of the row of a Union scheme template, whose rate each invoice sets.
 UNION_DESCRIPTION = "VAT of the Member State of consumption"

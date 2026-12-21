@@ -6,11 +6,14 @@ Run: bench --site <test site> run-tests --module malta_compliance.tests.test_vat
 """
 
 import unittest
+from dataclasses import replace
 from datetime import date
 from fractions import Fraction
 
 from malta_compliance.vat import categories, return_form
 from malta_compliance.vat.categories import (
+	ARTICLE_11,
+	ARTICLE_12,
 	BASE,
 	CATEGORIES,
 	NO_RETURN_BOX,
@@ -270,6 +273,21 @@ class TestCompute(unittest.TestCase):
 		self.assertEqual(len(r.counted), 1)
 		self.assertEqual(r.base("20"), 1_000)
 		self.assertEqual(r.base("33"), 0)
+
+	def test_correction_of_an_invoice_of_another_registration(self):
+		"""A credit note with the category of Article 11 or Article 12 of its original stands beside the return; one
+		with another category than its original, or an invoice, is unknown."""
+		for title in (ARTICLE_11[0].title, ARTICLE_12[0].title):
+			credit = replace(sale(title, -5_000), corrected=title)
+			other = replace(sale(title, -5_000), corrected=EXEMPT)
+			invoice = sale(title, 5_000)
+			unnamed = sale("", -5_000)
+			r = compute([credit, other, invoice, unnamed])
+			self.assertEqual(r.other_registration, [credit], title)
+			self.assertEqual(r.unknown, [other, invoice, unnamed], title)
+			self.assertEqual(r.counted, [])
+		returned = replace(sale(EXEMPT, -1_000), corrected=EXEMPT)
+		self.assertEqual(compute([returned]).counted, [returned])
 
 	def test_vat_in_a_box_without_vat_is_noted(self):
 		r = compute([sale(EU_CUSTOMER, 10_000, 1_800, 18)])

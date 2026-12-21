@@ -1,6 +1,5 @@
 // The place-of-supply threshold of a calendar year with the place of supply, tax category and evidence of each sale
-// of telecommunications, broadcasting or electronic services and of goods (README, "Place of supply and One Stop
-// Shop").
+// (README, "Place of supply and One Stop Shop").
 frappe.query_reports["Place of Supply Threshold Malta"] = {
 	filters: [
 		{

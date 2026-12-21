@@ -14,9 +14,9 @@ from frappe.utils import cint, getdate
 
 from malta_compliance.vat import recap, recap_rules, registration
 from malta_compliance.vat.books import cents
-from malta_compliance.vat.oss_books import has_column, item_kinds
+from malta_compliance.vat.oss_books import corrections, has_column, item_rows, rows_facts
 from malta_compliance.vat.oss_rules import GOODS
-from malta_compliance.setup.vat import SUPPLY_KIND_FIELD, TRIANGULAR_FIELD
+from malta_compliance.setup.vat import TRIANGULAR_FIELD
 
 ENTRY_DOCTYPE = "Malta Recapitulative Entry"
 TRANSFER = "Transfer of own goods"
@@ -49,9 +49,20 @@ def invoice_filters(company: str, first: date, last: date, docstatus: int) -> tu
 
 def invoice_supplies(company: str, first: date, last: date) -> list[recap.Supply]:
 	"""The submitted Sales Invoices posted from first to last of a listed category or marked as triangular trade,
-	without opening invoices, split into goods and services by the kind of supply of their items."""
+	without opening invoices, split into goods and services by the kind of supply of their items. A credit note or
+	debit note has the kind of supply and the customer's VAT number of the invoice it corrects."""
 	filters, or_filters = invoice_filters(company, first, last, 1)
-	fields = ["name", "posting_date", "customer", "customer_name", "tax_id", "tax_category"]
+	fields = [
+		"name",
+		"posting_date",
+		"customer",
+		"customer_name",
+		"tax_id",
+		"tax_category",
+		"is_return",
+		"is_debit_note",
+		"return_against",
+	]
 	if has_column("Sales Invoice", TRIANGULAR_FIELD):
 		fields.append(TRIANGULAR_FIELD)
 	docs = frappe.get_all(
@@ -67,19 +78,23 @@ def invoice_supplies(company: str, first: date, last: date) -> list[recap.Supply
 			as_list=True,
 		)
 	)
-	item_fields = ["parent", "item_code", "base_net_amount"]
-	if has_column("Sales Invoice Item", SUPPLY_KIND_FIELD):
-		item_fields.append(SUPPLY_KIND_FIELD)
-	items = frappe.get_all(
-		"Sales Invoice Item",
-		filters={"parenttype": "Sales Invoice", "parent": ["in", [d.name for d in docs]]},
-		fields=item_fields,
+	against, corrected = corrections(docs)
+	numbers_of_original = (
+		dict(
+			frappe.get_all(
+				"Sales Invoice",
+				filters={"name": ["in", list(against.values())]},
+				fields=["name", "tax_id"],
+				as_list=True,
+			)
+		)
+		if against
+		else {}
 	)
-	kinds = item_kinds([row.item_code for row in items])
+	items = item_rows({doc.name for doc in docs})
 	goods, services = defaultdict(int), defaultdict(int)
-	for row in items:
-		kind = row.get(SUPPLY_KIND_FIELD) or kinds.get(row.item_code)
-		if kind == GOODS:
+	for row, found in zip(items, rows_facts(items, against, corrected), strict=True):
+		if found["kind"] == GOODS:
 			goods[row.parent] += cents(row.base_net_amount)
 		else:
 			services[row.parent] += cents(row.base_net_amount)
@@ -88,7 +103,9 @@ def invoice_supplies(company: str, first: date, last: date) -> list[recap.Supply
 			"Sales Invoice",
 			doc.name,
 			getdate(doc.posting_date),
-			recap_rules.normalize(doc.tax_id or numbers.get(doc.customer)),
+			recap_rules.normalize(
+				numbers_of_original.get(against.get(doc.name)) or doc.tax_id or numbers.get(doc.customer)
+			),
 			doc.customer_name or doc.customer,
 			goods[doc.name],
 			services[doc.name],

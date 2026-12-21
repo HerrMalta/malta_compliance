@@ -1,8 +1,10 @@
 """Declaration of a registration under Article 11 for a calendar year in the four boxes of its form, computed from
 the submitted invoices by their tax categories, with the turnover against the limit of a small enterprise and the
-goods acquired from other Member States against the acquisitions threshold (README, "VAT registrations under
-Articles 11 and 12"). The note under the report lists the registrations of the company, the due date and the checks
-of the books.
+goods acquired from other Member States against the acquisitions threshold (docs/vat-articles-11-12.md). The note
+under the report lists the registrations of the company, the due date and the checks of the books.
+
+The boxes and the tests count every invoice of the company; a row or a name of an invoice is shown only when the user
+may read it, and the note states the number of rows left out.
 """
 
 from datetime import date
@@ -11,7 +13,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from malta_compliance.vat import declaration, declaration_books, registration, rules
+from malta_compliance.vat import declaration, declaration_books, oss_books, registration, rules
+from malta_compliance.vat.books import INVOICE_DOCTYPES
 from malta_compliance.vat.categories import ARTICLE_11_BOXES
 from malta_compliance.vat.return_form import money
 
@@ -44,8 +47,26 @@ def execute(filters=None):
 		frappe.throw(str(e), title=_("Year not covered by the rule register"))
 	acquired = declaration.acquisitions(documents, year)
 	drafts = declaration_books.drafts(filters.company, first, last)
-	text = notes(filters.company, year, record, documents, result, tests, acquired, drafts)
-	return columns(filters), rows(year, result, tests, acquired, filters), "<br>".join(text)
+	readable = readable_names(filters.company, documents, drafts)
+	text = notes(filters.company, year, record, documents, result, tests, acquired, drafts, readable, filters)
+	return columns(filters), rows(year, result, tests, acquired, filters, readable), "<br>".join(text)
+
+
+def readable_names(company: str, documents, drafts: list[str]) -> set[tuple[str, str]]:
+	"""(doctype, name) of the invoices readable by the user; a draft name is checked in both doctypes."""
+	found = set()
+	for doctype in INVOICE_DOCTYPES:
+		names = [d.name for d in documents if d.doctype == doctype] + drafts
+		found |= {(doctype, name) for name in oss_books.readable(doctype, company, names)}
+	return found
+
+
+def is_readable(document: declaration.Document, readable: set[tuple[str, str]]) -> bool:
+	return (document.doctype, document.name) in readable
+
+
+def draft_readable(name: str, readable: set[tuple[str, str]]) -> bool:
+	return any((doctype, name) in readable for doctype in INVOICE_DOCTYPES)
 
 
 def columns(filters) -> list[dict]:
@@ -58,6 +79,13 @@ def columns(filters) -> list[dict]:
 	]
 	if filters.show_invoices:
 		result += [
+			{
+				"fieldname": "capital_assets",
+				"label": _("Capital Assets"),
+				"fieldtype": "Currency",
+				"width": 130,
+			},
+			{"fieldname": "turnover", "label": _("Turnover"), "fieldtype": "Currency", "width": 130},
 			{"fieldname": "posting_date", "label": _("Date"), "fieldtype": "Date", "width": 100},
 			{
 				"fieldname": "voucher_no",
@@ -92,9 +120,11 @@ def test_row(key: str, test: declaration.LimitTest) -> dict:
 	}
 
 
-def rows(year: int, result: declaration.Declaration, tests, acquired, filters) -> list[dict]:
+def rows(year: int, result: declaration.Declaration, tests, acquired, filters, readable) -> list[dict]:
 	"""The four boxes, with their invoices for show_invoices, then one row per limit test. Rows carry a key for
-	scripts reading the report: box_1 to box_4, turnover_<last day of the period> and acquisitions."""
+	scripts reading the report: box_1 to box_4, turnover_<last day of the period> and acquisitions. capital_assets
+	of an invoice row: the amount of its lines of fixed assets, left out of the turnover. turnover: the part of a
+	sale counted towards the turnover by the rules of its date."""
 	out = [section(_("Statement of sales and purchases {0}").format(year))]
 	for box, label in ARTICLE_11_BOXES:
 		out.append(
@@ -110,6 +140,8 @@ def rows(year: int, result: declaration.Declaration, tests, acquired, filters) -
 		)
 		if filters.show_invoices:
 			for document in result.entries.get(box, []):
+				if not is_readable(document, readable):
+					continue
 				out.append(
 					{
 						"key": "",
@@ -118,6 +150,10 @@ def rows(year: int, result: declaration.Declaration, tests, acquired, filters) -
 						"indent": 2,
 						"bold": 0,
 						"amount": flt(document.amount / 100, 2),
+						"capital_assets": flt(document.capital_assets / 100, 2)
+						if document.capital_assets
+						else None,
+						"turnover": counted_turnover(document),
 						"posting_date": document.posting_date,
 						"voucher_type": document.doctype,
 						"voucher_no": document.name,
@@ -131,17 +167,50 @@ def rows(year: int, result: declaration.Declaration, tests, acquired, filters) -
 	return out
 
 
-def listed(names: list[str]) -> str:
+def counted_turnover(document: declaration.Document) -> float | None:
+	"""The part of a sale counted towards the turnover by the version of its date; None for a purchase."""
+	if declaration.DIRECTION_OF[document.doctype] != declaration.SALES:
+		return None
+	version = rules.small_enterprise(document.posting_date)
+	return flt(declaration.turnover_amount(document, version) / 100, 2)
+
+
+def listed(names: list[str], hidden: int = 0) -> str:
+	"""At most MAX_NAMES names, then the number of further names and of the names of invoices not readable by the
+	user."""
 	text = ", ".join(names[:MAX_NAMES])
 	if len(names) > MAX_NAMES:
 		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
+	if hidden:
+		text += (" " + _("and") + " " if text else "") + _("{0} not readable by the user").format(hidden)
 	return text
 
 
-def notes(company: str, year: int, record, documents, result, tests, acquired, drafts) -> list[str]:
+def listed_documents(found: list[declaration.Document], readable) -> str:
+	shown = [d.name for d in found if is_readable(d, readable)]
+	return listed(shown, len(found) - len(shown))
+
+
+def notes(
+	company: str, year: int, record, documents, result, tests, acquired, drafts, readable, filters
+) -> list[str]:
 	first, last = date(year, 1, 1), date(year, 12, 31)
 	counted = sum(len(entries) for entries in result.entries.values())
-	lines = [
+	left_out = (
+		sum(not is_readable(d, readable) for entries in result.entries.values() for d in entries)
+		if filters.show_invoices
+		else 0
+	)
+	lines = (
+		[
+			_(
+				"Rows left out ({0}): invoices not readable by the user; the boxes and the turnover count them."
+			).format(left_out)
+		]
+		if left_out
+		else []
+	)
+	lines += [
 		_(
 			"{0}: submitted Sales and Purchase Invoices of {1} dated in the year, without opening invoices; {2} in "
 			"the boxes, {3} outside the declaration. The declaration is due on {4}."
@@ -157,12 +226,17 @@ def notes(company: str, year: int, record, documents, result, tests, acquired, d
 	if result.unknown:
 		lines.append(
 			_("Not in the declaration, without a tax category of an Article 11 company: {0}.").format(
-				listed([d.name for d in result.unknown])
+				listed_documents(result.unknown, readable)
 			)
 		)
 	if drafts:
 		lines.append(
-			_("Drafts dated in the year, not in the declaration until submitted: {0}.").format(listed(drafts))
+			_("Drafts dated in the year, not in the declaration until submitted: {0}.").format(
+				listed(
+					[name for name in drafts if draft_readable(name, readable)],
+					sum(not draft_readable(name, readable) for name in drafts),
+				)
+			)
 		)
 	lines += limit_notes(year, record, tests)
 	if acquired:
@@ -177,7 +251,9 @@ def notes(company: str, year: int, record, documents, result, tests, acquired, d
 			_(
 				"A service whose VAT a customer in another Member State pays requires a registration under Article "
 				"12 from {0} (VAT Act art. 12(3a)); the Malta VAT Registration lists none on the date of: {1}."
-			).format(rules.ARTICLE_12_SERVICES_SUPPLIED_FROM.isoformat(), listed([d.name for d in services]))
+			).format(
+				rules.ARTICLE_12_SERVICES_SUPPLIED_FROM.isoformat(), listed_documents(services, readable)
+			)
 		)
 	try:
 		penalty = rules.late_declaration(rules.declaration_due(year))
@@ -226,9 +302,10 @@ def limit_notes(year: int, record, tests) -> list[str]:
 		lines = [
 			_(
 				"Turnover limit: the supplies taking place in Malta in the calendar year against {0}, without "
-				"disposals of capital assets ({1}). A registration under Article 11 ends when the limit is exceeded: "
-				"application within 15 days, registration under Article 10 from the first day of the following month "
-				"(art. 11(5) and (7))."
+				"disposals of capital assets, the lines of fixed assets whatever the tax category of the invoice; its "
+				"other lines count ({1}). A registration under Article 11 ends when the limit is exceeded: application "
+				"within 15 days, registration under Article 10 from the first day of the following month (art. 11(5) "
+				"and (7))."
 			).format(money(current.limit), sources)
 		]
 	else:
@@ -236,7 +313,8 @@ def limit_notes(year: int, record, tests) -> list[str]:
 			_(
 				'Turnover limit of the activity "{0}": on the first day of each calendar quarter, the turnover of '
 				"the twelve months before it against the limit of that day, in proportion for a shorter period; "
-				"supplies outside Malta count, disposals of capital assets do not ({1})."
+				"supplies outside Malta count, disposals of capital assets do not, the lines of fixed assets "
+				"whatever the tax category of the invoice; its other lines count ({1})."
 			).format(record.activity, sources)
 		]
 	if year <= LAST_LIRI_YEAR:

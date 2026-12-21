@@ -112,11 +112,12 @@ class TestPlaceOfSupply(unittest.TestCase):
 			early = line("2009-06-01", euros(100))
 			Seller([early]).place(early)
 
-	def test_other_kinds_are_not_decided(self):
+	def test_other_kinds_by_the_general_rules(self):
+		# Third Schedule, Part Two, item 2(b) and Part One, item 1(a); tests/test_place_of_supply.py has the others.
 		service = line("2026-03-01", euros(100), kind=SERVICES)
 		goods = line("2026-03-01", euros(100), kind=GOODS)
-		self.assertIsNone(Seller([service]).place(service))
-		self.assertIsNone(Seller([goods]).place(goods))
+		self.assertEqual(Seller([service]).place(service).where, MALTA)
+		self.assertEqual(Seller([goods]).place(goods).where, MALTA)
 
 	def test_threshold_crossed_during_the_year(self):
 		first = line("2026-02-01", euros(6000))
@@ -226,7 +227,7 @@ RATES = [
 def sale(on: str, state: str, net: int, vat: int, **kwargs) -> oss.Sale:
 	return oss.Sale(
 		"Sales Invoice",
-		f"SINV-{next(_numbers):05d}",
+		kwargs.pop("name", None) or f"SINV-{next(_numbers):05d}",
 		date.fromisoformat(on),
 		"Customer",
 		"VAT Box 2 Services Union scheme",
@@ -281,6 +282,21 @@ class TestReturn(unittest.TestCase):
 		self.assertEqual(result.total, 0)
 		self.assertEqual(result.refunds, {"DE": 95})
 
+	def test_correction_of_a_sale_on_the_first_day_of_the_quarter(self):
+		credit = sale("2026-07-20", "DE", -1000, -190, against="SINV-X", against_date=date(2026, 7, 1))
+		result = oss.compute([sale("2026-07-10", "DE", 5000, 950), credit], RATES, 2026, 3)
+		self.assertEqual(result.supplies, {(oss.SERVICES, "DE", oss.STANDARD, 19.0): [4000, 760]})
+		self.assertEqual(result.corrections, {})
+
+	def test_correction_in_the_return_due_on_the_last_day_of_the_three_years(self):
+		"""The return of 2023 Q3 was due on 2023-10-31; the return of 2026 Q3, due on 2026-10-31, holds its correction,
+		the next return does not."""
+		for posted, quarter, late in (("2026-09-30", 3, False), ("2026-10-01", 4, True)):
+			credit = sale(posted, "DE", -1000, -190, against="SINV-X", against_date=date(2023, 9, 30))
+			result = oss.compute([credit], RATES, 2026, quarter)
+			self.assertEqual(result.late, [credit] if late else [], posted)
+			self.assertEqual(result.corrections, {} if late else {(2023, 3, "DE"): -190}, posted)
+
 	def test_amendments_of_the_mini_one_stop_shop_and_late_corrections(self):
 		moss = sale("2021-08-01", "DE", -1000, -190, against="SINV-A", against_date=date(2021, 5, 1))
 		late = sale("2026-07-20", "FR", -1000, -200, against="SINV-B", against_date=date(2023, 2, 1))
@@ -289,6 +305,75 @@ class TestReturn(unittest.TestCase):
 		result = oss.compute([late], RATES, 2026, 3)
 		self.assertEqual(result.late, [late])
 		self.assertEqual(result.corrections, {})
+
+	def test_debit_note_for_an_earlier_quarter(self):
+		raised = sale("2026-07-20", "DE", 1000, 190, against="SINV-X", against_date=date(2026, 5, 2))
+		result = oss.compute([raised], RATES, 2026, 3)
+		self.assertEqual((result.supplies, result.corrections), ({}, {(2026, 2, "DE"): 190}))
+		self.assertEqual(result.total, 190)
+
+	def test_rate_of_a_correction_by_the_date_of_its_original(self):
+		rates = [
+			oss.Rate("DE", date(2007, 1, 1), date(2026, 7, 31), 19.0),
+			oss.Rate("DE", date(2026, 8, 1), None, 21.0),
+		]
+		original = sale("2026-07-10", "DE", 10000, 1900)
+		credit = sale("2026-08-10", "DE", -4000, -760, against=original.name, against_date=date(2026, 7, 10))
+		result = oss.compute([original, credit], rates, 2026, 3)
+		self.assertEqual(result.supplies, {(oss.SERVICES, "DE", oss.STANDARD, 19.0): [6000, 1140]})
+		self.assertEqual(result.notes, [])
+		later = oss.compute([sale("2026-08-10", "DE", 4000, 760)], rates, 2026, 3)
+		self.assertIn("matches no rate of DE on 2026-08-10", later.notes[0])
+
+	def test_places_outside_the_scheme(self):
+		result = oss.compute(
+			[
+				sale("2026-07-10", MALTA, 100, 18, name="SINV-A"),
+				sale("2026-07-10", MALTA, 200, 36, name="SINV-A"),
+				sale("2026-07-11", OUTSIDE_EU, 100, 0, name="SINV-B"),
+			],
+			RATES,
+			2026,
+			3,
+		)
+		self.assertEqual((result.counted, result.supplies), ([], {}))
+		first, second = result.notes
+		self.assertIn("SINV-A: a supply taking place in Malta is declared in the VAT return", first)
+		self.assertIn("SINV-B: a supply taking place outside the EU", second)
+
+	def test_place_not_decided(self):
+		counted = sale("2026-07-10", "DE", 100, 19, name="SINV-A", undecided="SINV-A: part of a chain")
+		without = sale("2026-07-11", "", 100, 19, name="SINV-B", undecided="country unknown")
+		result = oss.compute([counted, without], RATES, 2026, 3)
+		self.assertEqual(result.counted, [counted])
+		self.assertEqual(
+			result.notes,
+			[
+				"SINV-A: place of supply not decided (part of a chain); taken from the customer's country, DE.",
+				"SINV-B: place of supply not decided (country unknown); taken from the customer's country.",
+				"SINV-B: no Member State of consumption (customer country); not counted.",
+			],
+		)
+
+	def test_sale_of_amount_0(self):
+		"""A sale with a net amount and a VAT of 0 is left out without a note; one with a net amount or a VAT is counted."""
+		free = sale("2026-07-10", "IT", 0, 0, undecided="part of a chain")
+		corrected = sale("2026-07-10", "FR", 0, 0, against="SINV-X", against_date=date(2026, 5, 2))
+		result = oss.compute([free, corrected], RATES, 2026, 3)
+		self.assertEqual((result.supplies, result.corrections, result.counted), ({}, {}, []))
+		self.assertEqual((result.notes, result.balances), ([], {}))
+		exempt, only_vat = sale("2026-07-10", "DE", 500, 0), sale("2026-07-11", "DE", 0, 95)
+		result = oss.compute([exempt, only_vat], RATES, 2026, 3)
+		self.assertEqual(result.counted, [exempt, only_vat])
+		self.assertEqual(len(result.notes), 2)
+
+	def test_note_of_a_sale(self):
+		noted = sale(
+			"2026-07-10", "DE", 100, 19, name="SINV-A", note="the possible rows are goods and services"
+		)
+		result = oss.compute([noted], RATES, 2026, 3)
+		self.assertEqual(result.notes, ["SINV-A: the possible rows are goods and services."])
+		self.assertEqual(result.counted, [noted])
 
 	def test_goods_in_the_mini_one_stop_shop(self):
 		result = oss.compute([sale("2020-03-01", "DE", 1000, 160, part=oss.GOODS)], RATES, 2020, 1)

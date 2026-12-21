@@ -14,3 +14,5 @@ malta_compliance.patches.v0_5.recapitulative_statement
 malta_compliance.patches.v0_5.tax_payment_kind
 malta_compliance.patches.v0_5.tax_calendar
 malta_compliance.patches.v0_5.vat_rates
+malta_compliance.patches.v0_5.place_of_supply
+malta_compliance.patches.v0_5.capital_allowance_items

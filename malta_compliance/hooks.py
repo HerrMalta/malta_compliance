@@ -296,6 +296,12 @@ doc_events = {
 		"on_cancel": "malta_compliance.assets.depreciation.on_journal_entry_cancel",
 	},
 	"Sales Invoice": {
+		"before_validate": "malta_compliance.vat.sale.empty_stored_facts",
+		"before_submit": [
+			"malta_compliance.vat.sale.store_customer_facts",
+			"malta_compliance.vat.sale.store_item_facts",
+			"malta_compliance.vat.sale.check_submission",
+		],
 		"on_submit": "malta_compliance.assets.balancing.on_sales_invoice_submit",
 		"on_cancel": "malta_compliance.assets.balancing.on_sales_invoice_cancel",
 	},

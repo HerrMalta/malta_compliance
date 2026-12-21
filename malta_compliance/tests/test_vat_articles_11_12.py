@@ -7,6 +7,7 @@ Run: bench --site <test site> run-tests --module malta_compliance.tests.test_vat
 """
 
 import unittest
+from dataclasses import replace
 from datetime import date
 
 from malta_compliance.vat import article12, categories, declaration, rules
@@ -15,9 +16,13 @@ from malta_compliance.vat.declaration import Document
 
 GOODS_SOLD = "VAT Art 11 Box 1 Sale of goods"
 ASSET_SOLD = "VAT Art 11 Box 1 Sale of capital asset"
+INTANGIBLE_SOLD = "VAT Art 11 Box 2 Sale of capital asset"
 SERVICES_MALTA = "VAT Art 11 Box 2 Services in Malta"
 SERVICES_EU = "VAT Art 11 Box 2 Services EU business customer liable"
 SERVICES_OUTSIDE = "VAT Art 11 Box 2 Services outside Malta"
+GOODS_OUTSIDE = "VAT Art 11 Box 1 Goods outside Malta"
+SERVICES_UNION = "VAT Art 11 Box 2 Services Union scheme"
+GOODS_UNION = "VAT Art 11 Box 1 Goods distance sales Union scheme"
 STOCK = "VAT Art 11 Box 3 Stock for re-sale"
 STOCK_EU = "VAT Art 11 Box 3 Stock for re-sale from EU"
 CAPITAL = "VAT Art 11 Box 4 Capital assets"
@@ -72,6 +77,12 @@ class TestCategories(unittest.TestCase):
 				self.assertIn(category.box, ("3", "4", None), category.title)
 		self.assertIsNone(categories.ARTICLE_11_BY_TITLE[ASSET_SOLD].turnover)
 		self.assertTrue(categories.ARTICLE_11_BY_TITLE[SERVICES_EU].eu_customer)
+		for title in (GOODS_OUTSIDE, SERVICES_OUTSIDE, SERVICES_EU, SERVICES_UNION, GOODS_UNION):
+			self.assertEqual(
+				categories.ARTICLE_11_BY_TITLE[title].turnover, categories.TURNOVER_OUTSIDE, title
+			)
+		for title in (GOODS_SOLD, SERVICES_MALTA):
+			self.assertEqual(categories.ARTICLE_11_BY_TITLE[title].turnover, categories.TURNOVER_MALTA, title)
 
 	def test_article_12_templates_charge_without_deduction(self):
 		for category in ARTICLE_12:
@@ -174,6 +185,23 @@ class TestDeclaration(unittest.TestCase):
 		self.assertEqual(result.unknown, [])
 		self.assertEqual(len(result.entries["2"]), 4)
 
+	def test_sale_of_an_intangible_capital_asset(self):
+		category = categories.ARTICLE_11_BY_TITLE[INTANGIBLE_SOLD]
+		self.assertEqual((category.direction, category.box, category.turnover), (categories.SALES, "2", None))
+		documents = [
+			sale(SERVICES_MALTA, "2030-02-01", 500_000),
+			sale(INTANGIBLE_SOLD, "2030-03-01", 4_000_000),
+			sale(ASSET_SOLD, "2030-04-01", 300_000),
+		]
+		result = declaration.declaration(documents)
+		self.assertEqual(result.boxes, {"1": 300_000, "2": 4_500_000, "3": 0, "4": 0})
+		self.assertEqual([d.category for d in result.entries["2"]], [SERVICES_MALTA, INTANGIBLE_SOLD])
+		for on in ("2024-12-31", "2030-12-31"):
+			version = rules.small_enterprise(date.fromisoformat(on))
+			self.assertEqual(
+				declaration.turnover(documents, date(2030, 1, 1), date(2030, 12, 31), version), 500_000
+			)
+
 	def test_purchases_under_article_12_enter_at_cost(self):
 		documents = [
 			purchase(A12_STOCK, "2030-02-10", 10_000),
@@ -227,6 +255,69 @@ class TestTurnoverLimit(unittest.TestCase):
 		self.assertEqual(declaration.turnover(documents, *year, new), 1_000_000)
 		year = (date(2025, 1, 1), date(2025, 12, 31))
 		self.assertEqual(declaration.turnover(documents, *year, new), 1_000_000)
+
+	def test_goods_outside_malta_count_until_2024(self):
+		documents = [sale(GOODS_OUTSIDE, "2024-03-01", 700_000), sale(GOODS_OUTSIDE, "2025-03-01", 800_000)]
+		old, new = rules.small_enterprise(date(2024, 12, 31)), rules.small_enterprise(date(2025, 1, 1))
+		self.assertEqual(declaration.turnover(documents, date(2024, 1, 1), date(2024, 12, 31), old), 700_000)
+		self.assertEqual(declaration.turnover(documents, date(2025, 1, 1), date(2025, 12, 31), new), 0)
+		tests = declaration.limit_tests(documents, 2024, rules.OTHER)
+		self.assertEqual(tests[1].value, 700_000)
+		current, _preceding = declaration.limit_tests(documents, 2025, rules.OTHER)
+		self.assertEqual(current.value, 0)
+
+	def test_capital_assets_outside_malta_are_no_turnover(self):
+		# Sixth Schedule, definition 3(2): disposals of capital assets are left out of the turnover whatever the
+		# category of the invoice; the box includes them.
+		for category in (GOODS_OUTSIDE, SERVICES_OUTSIDE, SERVICES_EU, SERVICES_UNION, GOODS_UNION):
+			box = categories.ARTICLE_11_BY_TITLE[category].box
+			for year, counted in ((2024, 400_000), (2025, 0)):
+				on = f"{year}-03-01"
+				version = rules.small_enterprise(date.fromisoformat(on))
+				first, last = date(year, 1, 1), date(year, 12, 31)
+				asset = replace(sale(category, on, 300_000), capital_assets=300_000)
+				mixed = replace(sale(category, on, 500_000), capital_assets=100_000)
+				plain = sale(category, on, 400_000)
+				with self.subTest(category=category, year=year):
+					self.assertEqual(declaration.turnover([asset], first, last, version), 0)
+					self.assertEqual(declaration.turnover_amount(asset, version), 0)
+					self.assertEqual(declaration.turnover([mixed], first, last, version), counted)
+					self.assertEqual(declaration.turnover([plain], first, last, version), counted)
+					result = declaration.declaration([asset, mixed, plain])
+					self.assertEqual(result.boxes[box], 1_200_000)
+					self.assertEqual(len(result.entries[box]), 3)
+
+	def test_capital_assets_in_malta_are_no_turnover(self):
+		documents = [
+			sale(SERVICES_MALTA, "2025-02-01", 3_000_000),
+			replace(sale(GOODS_SOLD, "2025-03-01", 900_000), capital_assets=800_000),
+			sale(GOODS_SOLD, "2025-04-01", 500_000),
+			replace(sale(SERVICES_MALTA, "2025-05-01", -100_000), capital_assets=-100_000),
+		]
+		current, _preceding = declaration.limit_tests(documents, 2025, rules.OTHER)
+		self.assertEqual(current.value, 3_600_000)
+		self.assertEqual(current.exceeded_on, date(2025, 4, 1))
+		self.assertEqual(
+			declaration.declaration(documents).boxes, {"1": 1_400_000, "2": 2_900_000, "3": 0, "4": 0}
+		)
+		quarters = declaration.limit_tests(
+			[replace(d, posting_date=d.posting_date.replace(year=2023)) for d in documents], 2024, rules.OTHER
+		)
+		self.assertEqual(quarters[0].value, 3_600_000)
+
+	def test_other_lines_beside_a_capital_asset(self):
+		"""Of the sale of a capital asset the other lines count: those in Malta, and until 2024 those outside it."""
+		for year, counted in ((2024, 170_000), (2025, 120_000)):
+			version = rules.small_enterprise(date(year, 12, 31))
+			for category in (ASSET_SOLD, INTANGIBLE_SOLD):
+				sold = sale(category, f"{year}-05-01", 900_000)
+				self.assertEqual(declaration.turnover_amount(sold, version), 0)
+				mixed = replace(sold, capital_assets=730_000, beside_malta=120_000, beside_outside=50_000)
+				self.assertEqual(declaration.turnover_amount(mixed, version), counted, category)
+				first, last = date(year, 1, 1), date(year, 12, 31)
+				self.assertEqual(declaration.turnover([sold, mixed], first, last, version), counted)
+				bought = replace(mixed, doctype="Purchase Invoice")
+				self.assertEqual(declaration.turnover_amount(bought, version), 0)
 
 	def test_quarterly_tests_until_2024(self):
 		documents = [

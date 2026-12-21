@@ -15,7 +15,11 @@
   "option_notified",
   "column_break_option",
   "option_from",
-  "option_to"
+  "option_to",
+  "column_break_goods_option",
+  "goods_option_notified",
+  "goods_option_from",
+  "goods_option_to"
  ],
  "fields": [
   {
@@ -63,16 +67,16 @@
   },
   {
    "collapsible": 1,
-   "description": "Option for the place of supply in the customer's Member State of telecommunications, broadcasting and electronic services and of distance sales of goods to consumers below the threshold of EUR 10,000 (VAT Act, Third Schedule, Part Two, item 10(4), Part One, item 4(5)(c)). From 2027 a registration under the Union scheme counts as the option.",
+   "description": "Options for the place of supply in the customer's Member State below the threshold of EUR 10,000: of telecommunications, broadcasting and electronic services (VAT Act, Third Schedule, Part Two, item 10(4)) and of distance sales of goods (Part One, item 4(5)(c)). An option notified before 2025-04-17 covers both kinds for its whole period. From 2027 a registration under the Union scheme counts as the option.",
    "fieldname": "section_option",
    "fieldtype": "Section Break",
-   "label": "Place of Supply Option"
+   "label": "Place of Supply Options"
   },
   {
    "description": "Date of the notice in writing to the Commissioner.",
    "fieldname": "option_notified",
    "fieldtype": "Date",
-   "label": "Option Notified On"
+   "label": "Services Option Notified On"
   },
   {
    "fieldname": "column_break_option",
@@ -83,7 +87,7 @@
    "depends_on": "option_notified",
    "fieldname": "option_from",
    "fieldtype": "Date",
-   "label": "Option From",
+   "label": "Services Option From",
    "mandatory_depends_on": "option_notified"
   },
   {
@@ -91,11 +95,36 @@
    "depends_on": "option_from",
    "fieldname": "option_to",
    "fieldtype": "Date",
-   "label": "Option Until"
+   "label": "Services Option Until"
+  },
+  {
+   "fieldname": "column_break_goods_option",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Date of the notice in writing to the Commissioner.",
+   "fieldname": "goods_option_notified",
+   "fieldtype": "Date",
+   "label": "Goods Option Notified On"
+  },
+  {
+   "description": "Not earlier than 30 days after the notice.",
+   "depends_on": "goods_option_notified",
+   "fieldname": "goods_option_from",
+   "fieldtype": "Date",
+   "label": "Goods Option From",
+   "mandatory_depends_on": "goods_option_notified"
+  },
+  {
+   "description": "Empty: in force. The option covers at least the calendar year it starts in and the following one.",
+   "depends_on": "goods_option_from",
+   "fieldname": "goods_option_to",
+   "fieldtype": "Date",
+   "label": "Goods Option Until"
   }
  ],
  "links": [],
- "modified": "2026-12-14 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Malta Compliance",
  "name": "Malta VAT Registration",

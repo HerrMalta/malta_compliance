@@ -1,7 +1,7 @@
 """Return of the Union scheme for a calendar quarter (Mini One Stop Shop until 2021-06-30, One Stop Shop from
-2021-07-01), computed from the sales with a tax category of the Union scheme (docs/oss.md): per part and Member
-State of consumption the rates with the taxable amount and the VAT, the corrections of earlier quarters, the balance
-per Member State and the total payable. The note under the report lists the due date, the sales not counted, the
+2021-07-01), computed from the invoice lines with a tax category of the Union scheme (docs/oss.md): per part and
+Member State of the lines the rates with taxable amount and VAT, the corrections of earlier quarters, the balance per
+Member State and the total payable. The note under the report lists the due date, the sales not counted, the
 amendments of returns of the Mini One Stop Shop, the registration and the movements of 2230 Output VAT OSS.
 """
 
@@ -11,6 +11,7 @@ from frappe.utils import cint, flt
 
 from malta_compliance.tax.rules import NotCovered
 from malta_compliance.vat import oss, oss_books, oss_rules, registration
+from malta_compliance.vat.place import within
 from malta_compliance.vat.return_form import money
 
 QUARTERS = ("Q1", "Q2", "Q3", "Q4")
@@ -184,20 +185,20 @@ def notes(company: str, result: oss.Return, first, last) -> list[str]:
 			company,
 			frappe.format(first, {"fieldtype": "Date"}),
 			frappe.format(last, {"fieldtype": "Date"}),
-			len(result.counted),
+			len({sale.name for sale in result.counted}),
 			frappe.format(result.due, {"fieldtype": "Date"}),
 			result.scheme.source,
 		)
 	]
 	record = registration.get(company)
 	registered = registration.periods(record, registration.UNION_SCHEME) if record else []
-	uncovered = [
-		sale.name
-		for sale in result.counted
-		if not any(
-			(a is None or a <= sale.posting_date) and (b is None or sale.posting_date <= b) for a, b in registered
+	uncovered = list(
+		dict.fromkeys(
+			sale.name
+			for sale in result.counted
+			if not within(registered, sale.against_date or sale.posting_date)
 		)
-	]
+	)
 	if not registered:
 		lines.append(_("The Malta VAT Registration of {0} lists no registration under the Union scheme.").format(company))
 	elif uncovered:
