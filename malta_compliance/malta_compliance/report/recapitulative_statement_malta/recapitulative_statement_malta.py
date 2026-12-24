@@ -4,16 +4,17 @@ the listed tax categories, the sales marked as triangular trade and the records 
 the value of the goods and of the services, as on the MTCA portal, and the call-off stock of the period. The note
 under the report gives the due date, the submission basis, the lines left out of the upload file, drafts and the
 registration. "Pipe File" and "XML File" download the upload file (recap_books.download).
+
+The figures count every document of the company; a row or a name of a document is shown only when the user may read it.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import cint
 
+from malta_compliance import rights
 from malta_compliance.tax.rules import NotCovered
 from malta_compliance.vat import recap, recap_books, recap_rules
-
-MAX_NAMES = 10
 
 
 def execute(filters=None):
@@ -29,7 +30,35 @@ def execute(filters=None):
 	except NotCovered as e:
 		frappe.throw(str(e))
 	label = recap_rules.period_label(year, filters.period)
-	return columns(filters), rows(result, filters, label), "<br>".join(notes(filters.company, result, label))
+	drafts = recap_books.drafts(filters.company, result.first, result.last)
+	named = rights.Named(filters.company, documents(result, drafts))
+	text = left_out(result, filters, named) + notes(filters.company, result, label, drafts, named)
+	return columns(filters), rows(result, filters, label, named), "<br>".join(text)
+
+
+def documents(result: recap.Statement, drafts: list[str]) -> set[tuple[str, str]]:
+	"""(doctype, name) of every document the report can name; a draft with both doctypes read for the statement."""
+	supplies = [supply for line in result.lines for supply in line.supplies]
+	return {
+		*((supply.voucher_type, supply.name) for supply in [*supplies, *result.not_counted]),
+		*((recap_books.ENTRY_DOCTYPE, call_off.name) for call_off in result.call_offs),
+		*((doctype, name) for doctype in ("Sales Invoice", recap_books.ENTRY_DOCTYPE) for name in drafts),
+	}
+
+
+def left_out(result: recap.Statement, filters, named: rights.Named) -> list[str]:
+	if not cint(filters.show_invoices):
+		return []
+	supplies = [supply for line in result.lines for supply in line.supplies]
+	lines = rights.left_out(sum((supply.voucher_type, supply.name) not in named for supply in supplies))
+	unnamed = sum((recap_books.ENTRY_DOCTYPE, call_off.name) not in named for call_off in result.call_offs)
+	if unnamed:
+		lines.append(
+			_("Rows of the call-off stock without a voucher ({0}): documents not readable by the user.").format(
+				unnamed
+			)
+		)
+	return lines
 
 
 def columns(filters) -> list[dict]:
@@ -77,7 +106,7 @@ def line_row(line: recap.Line) -> dict:
 	}
 
 
-def supply_rows(line: recap.Line) -> list[dict]:
+def supply_rows(line: recap.Line, named: rights.Named) -> list[dict]:
 	return [
 		{
 			"kind": "supply",
@@ -91,10 +120,11 @@ def supply_rows(line: recap.Line) -> list[dict]:
 			"services": euros(supply.services) if not line.triangular else 0,
 		}
 		for supply in line.supplies
+		if (supply.voucher_type, supply.name) in named
 	]
 
 
-def rows(result: recap.Statement, filters, label: str) -> list[dict]:
+def rows(result: recap.Statement, filters, label: str, named: rights.Named) -> list[dict]:
 	"""The lines of the statement, the total line of the portal and the call-off stock. Rows carry a kind for
 	scripts reading the report: line, supply, total, section, call_off."""
 	show = cint(filters.show_invoices)
@@ -102,7 +132,7 @@ def rows(result: recap.Statement, filters, label: str) -> list[dict]:
 	for line in result.lines:
 		out.append(line_row(line))
 		if show:
-			out += supply_rows(line)
+			out += supply_rows(line, named)
 	out.append(
 		{
 			"kind": "total",
@@ -130,7 +160,7 @@ def rows(result: recap.Statement, filters, label: str) -> list[dict]:
 					"remark": _("Replaces {0}").format(call_off.replaced) if call_off.replaced else "",
 					"posting_date": call_off.posting_date,
 					"voucher_type": recap_books.ENTRY_DOCTYPE,
-					"voucher_no": call_off.name,
+					"voucher_no": call_off.name if (recap_books.ENTRY_DOCTYPE, call_off.name) in named else None,
 				}
 			)
 	out[0].update(
@@ -142,13 +172,6 @@ def rows(result: recap.Statement, filters, label: str) -> list[dict]:
 		}
 	)
 	return out
-
-
-def listed(names: list[str]) -> str:
-	text = ", ".join(names[:MAX_NAMES])
-	if len(names) > MAX_NAMES:
-		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
-	return text
 
 
 def date_text(value) -> str:
@@ -190,7 +213,9 @@ def registration_note(company: str, result: recap.Statement) -> str | None:
 	return None
 
 
-def notes(company: str, result: recap.Statement, label: str) -> list[str]:
+def notes(
+	company: str, result: recap.Statement, label: str, drafts: list[str], named: rights.Named
+) -> list[str]:
 	lines = [
 		_(
 			"{0}: submitted Sales Invoices of {1} dated {2} to {3} with the tax category {4} or marked as triangular "
@@ -215,24 +240,30 @@ def notes(company: str, result: recap.Statement, label: str) -> list[str]:
 	if left_out:
 		lines.append(
 			_("Lines not in the upload file, to be corrected first: {0}.").format(
-				listed([f"{line.vat_number or line.name}: {' '.join(line.problems)}" for line in left_out])
+				rights.listed([f"{line.vat_number or line.name}: {' '.join(line.problems)}" for line in left_out])
 			)
 		)
 	if result.cancelled:
 		lines.append(
 			_("Supplies and credit notes of the period cancel out, nothing to declare: {0}.").format(
-				listed([line.vat_number for line in result.cancelled])
+				rights.listed([line.vat_number for line in result.cancelled])
 			)
 		)
 	if result.not_counted:
 		lines.append(
 			_("Sales of categories not listed on their date: {0}.").format(
-				listed([f"{s.name} ({s.category})" for s in result.not_counted])
+				named.listed(
+					[supply.name for supply in result.not_counted],
+					[f"{supply.name} ({supply.category})" for supply in result.not_counted],
+				)
 			)
 		)
-	drafts = recap_books.drafts(company, result.first, result.last)
 	if drafts:
-		lines.append(_("Drafts dated in the period, not in the statement until submitted: {0}.").format(listed(drafts)))
+		lines.append(
+			_("Drafts dated in the period, not in the statement until submitted: {0}.").format(
+				named.listed(drafts)
+			)
+		)
 	if result.call_offs:
 		lines.append(
 			_(

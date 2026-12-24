@@ -1,15 +1,15 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import flt, getdate
 
+from malta_compliance.rights import Record
 from malta_compliance.vat import recap_rules
 
 TRANSFER = "Transfer of own goods"
 CALL_OFF = "Call-off stock"
 
 
-class MaltaRecapitulativeEntry(Document):
+class MaltaRecapitulativeEntry(Record):
 	"""A line of the recapitulative statement without a Sales Invoice (docs/recapitulative-statement.md): a transfer
 	of own goods to another Member State, declared under the company's VAT number there with the value of the goods,
 	or goods dispatched under call-off stock arrangements, declared with the number of the intended customer.

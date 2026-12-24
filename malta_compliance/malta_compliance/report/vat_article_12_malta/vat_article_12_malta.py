@@ -3,6 +3,8 @@ in the notice of payment, with its due date and the payments applied to it, and 
 declaration (README, "VAT registrations under Articles 11 and 12"). Payments are the debits on 2220 Output VAT
 Reverse Charge from vouchers other than Purchase Invoices, posted from the first day of the registration under
 Article 12 and applied to the notices in the order of their due dates; none is read without such a registration.
+
+The figures count every document of the company; a row or a name of a document is shown only when the user may read it.
 """
 
 from datetime import date
@@ -11,19 +13,17 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
+from malta_compliance import rights
 from malta_compliance.vat import article12, declaration_books, registration, rules
 from malta_compliance.vat.categories import ARTICLE_12_BY_TITLE
 from malta_compliance.vat.return_form import money
-
-# Names listed in a note before the rest is counted.
-MAX_NAMES = 10
-AMOUNTS = ("value", "vat", "paid", "open")
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	for doctype in ("Purchase Invoice", "GL Entry", registration.DOCTYPE):
 		frappe.has_permission(doctype, "read", throw=True)
+	rights.check_company(filters.company)
 	year = cint(filters.year)
 	as_of = getdate(filters.as_of or nowdate())
 	record = registration.get(filters.company)
@@ -40,7 +40,8 @@ def execute(filters=None):
 	try:
 		entries = article12.notices(documents)
 	except rules.NotCovered as e:
-		frappe.throw(str(e), title=_("Purchase not covered by the rule register"))
+		named = rights.Named(filters.company, [("Purchase Invoice", document.name) for document in documents])
+		frappe.throw(named.text(str(e)), title=_("Purchase not covered by the rule register"))
 	registered = registration.rows(record, registration.ARTICLE_12)
 	payments = declaration_books.payments(filters.company, first, as_of) if registered else []
 	settled, excess = article12.settle(entries, [(paid_on, amount) for paid_on, amount, *_ in payments])
@@ -50,8 +51,10 @@ def execute(filters=None):
 		for name in declaration_books.drafts(filters.company, date(year, 1, 1), date(year, 12, 31))
 		if frappe.db.get_value("Purchase Invoice", name, "tax_category") in ARTICLE_12_BY_TITLE
 	]
-	text = notes(filters.company, year, as_of, first, record, of_year, settled, payments, excess, drafts)
-	return columns(), rows(year, of_year, article12.annual(entries, year)), "<br>".join(text)
+	names = [item.notice.document.name for item in of_year] + drafts
+	named = rights.Named(filters.company, [("Purchase Invoice", name) for name in names])
+	text = notes(filters.company, year, as_of, first, record, of_year, settled, payments, excess, drafts, named)
+	return columns(), rows(year, of_year, article12.annual(entries, year), named), "<br>".join(text)
 
 
 def first_day(record) -> date:
@@ -88,13 +91,17 @@ def section(label: str) -> dict:
 	return {"key": "", "line": label, "kind": "section", "indent": 0, "bold": 1}
 
 
-def rows(year: int, of_year: list[article12.Settled], annual: dict[str, list[int]]) -> list[dict]:
+def rows(
+	year: int, of_year: list[article12.Settled], annual: dict[str, list[int]], named: rights.Named
+) -> list[dict]:
 	"""The notices of the year by due date with their total, then the lines of the annual declaration with their
 	total. Rows carry a key for scripts reading the report: notice, notices_total, the keys of
 	article12.ANNUAL_LINES and annual_total."""
 	out = [section(_("Notices of payment {0}").format(year))]
 	for item in of_year:
 		entry = item.notice
+		if (entry.document.doctype, entry.document.name) not in named:
+			continue
 		out.append(
 			{
 				"key": "notice",
@@ -116,7 +123,12 @@ def rows(year: int, of_year: list[article12.Settled], annual: dict[str, list[int
 				"open": flt(item.open / 100, 2),
 			}
 		)
-	notice_rows = [row for row in out if row["key"] == "notice"]
+	totals = {
+		"value": sum(item.notice.value for item in of_year),
+		"vat": sum(item.notice.vat for item in of_year),
+		"paid": sum(item.paid for item in of_year),
+		"open": sum(item.open for item in of_year),
+	}
 	out.append(
 		{
 			"key": "notices_total",
@@ -124,7 +136,7 @@ def rows(year: int, of_year: list[article12.Settled], annual: dict[str, list[int
 			"kind": "total",
 			"indent": 0,
 			"bold": 1,
-			**{name: flt(sum(row[name] for row in notice_rows), 2) for name in AMOUNTS},
+			**{name: flt(total / 100, 2) for name, total in totals.items()},
 		}
 	)
 	out.append(
@@ -165,17 +177,21 @@ def shown(value: date) -> str:
 	return frappe.format(value, {"fieldtype": "Date"})
 
 
-def listed(names: list[str]) -> str:
-	text = ", ".join(names[:MAX_NAMES])
-	if len(names) > MAX_NAMES:
-		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
-	return text
-
-
 def notes(
-	company: str, year: int, as_of: date, first: date, record, of_year, settled, payments, excess, drafts
+	company: str,
+	year: int,
+	as_of: date,
+	first: date,
+	record,
+	of_year,
+	settled,
+	payments,
+	excess,
+	drafts,
+	named: rights.Named,
 ) -> list[str]:
-	lines = [
+	hidden = sum((item.notice.document.doctype, item.notice.document.name) not in named for item in of_year)
+	lines = rights.left_out(hidden) + [
 		_(
 			"{0}: submitted Purchase Invoices of {1} with a tax category of Article 12, acquired or received in the "
 			"year; {2} in the notices. The VAT of a notice is the VAT as booked on its invoice."
@@ -194,7 +210,7 @@ def notes(
 	]
 	if described and unregistered:
 		lines.append(
-			_("Dated on a day without a registration under Article 12: {0}.").format(listed(unregistered))
+			_("Dated on a day without a registration under Article 12: {0}.").format(named.listed(unregistered))
 		)
 	lines.append(
 		_(
@@ -230,7 +246,9 @@ def notes(
 			pass
 		lines.append(line)
 	if drafts:
-		lines.append(_("Drafts dated in the year, not in the notices until submitted: {0}.").format(listed(drafts)))
+		lines.append(
+			_("Drafts dated in the year, not in the notices until submitted: {0}.").format(named.listed(drafts))
+		)
 	try:
 		penalty = rules.late_declaration(rules.declaration_due(year))
 		lines.append(

@@ -1,12 +1,12 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import getdate
 
 from malta_compliance.obligations import rules
+from malta_compliance.rights import Record
 
 
-class MaltaDeclaration(Document):
+class MaltaDeclaration(Record):
 	"""A declaration submitted to MTCA (docs/tax-calendar.md): its kind, the company or, for the income tax return,
 	the Malta Taxpayer, the period, the date and reference of the submission and the printout. The report "Tax
 	Calendar Malta" shows the declaration of the same kind, party and period as done."""

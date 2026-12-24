@@ -6,6 +6,9 @@ kind, party and period marks a declaration done; a filed return in the Malta Tax
 of its basis year done. Only tasks due from the first listed day to the end of the year are read.
 Whitelisted: record_declaration (dialog "Mark as Submitted"), calendar_file (download), to_do_count and
 overdue_count (number cards of the workspace "Malta Compliance").
+
+A user limited to one company of a Malta Taxpayer gets its income tax return without amounts and none of its payments;
+the names of its Malta Tax Year and Malta Declaration are left out when the user may not read them.
 """
 
 from dataclasses import dataclass, field
@@ -15,6 +18,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate, nowdate
 
+from malta_compliance import rights
 from malta_compliance.obligations import rules
 from malta_compliance.tax import taxpayer as taxpayer_record
 from malta_compliance.tax.rules import NotCovered
@@ -100,7 +104,7 @@ def companies(company: str | None) -> list[str]:
 	"""The company of the filter, else every company with a Malta VAT Registration or listed in a Malta Taxpayer
 	that the user may read."""
 	if company:
-		frappe.has_permission("Company", "read", company, throw=True)
+		rights.check_company(company)
 		return [company]
 	names = set(frappe.get_all(registration.DOCTYPE, pluck="company"))
 	names |= set(
@@ -308,10 +312,12 @@ def article_12_notice_tasks(company: str, record, ctx: Context) -> list[rules.Ta
 	try:
 		entries = article12.notices(documents)
 	except NotCovered as e:
-		ctx.notes.append(f"{company}: {e}")
+		named = rights.Named(company, [("Purchase Invoice", document.name) for document in documents])
+		ctx.notes.append(f"{company}: {named.text(str(e))}")
 		return []
 	payments = declaration_books.payments(company, first, ctx.today)
 	settled, _excess = article12.settle(entries, [(paid_on, amount) for paid_on, amount, *_rest in payments])
+	readable = rights.readable("Purchase Invoice", company, [item.notice.document.name for item in settled])
 	tasks = []
 	for item in settled:
 		notice = item.notice
@@ -321,9 +327,9 @@ def article_12_notice_tasks(company: str, record, ctx: Context) -> list[rules.Ta
 			rules.Task(
 				rules.ARTICLE_12_NOTICE,
 				company,
-				_("Notice of payment Article 12: {0}, {1}").format(
-					notice.document.party, notice.document.name
-				),
+				_("Notice of payment Article 12: {0}, {1}").format(notice.document.party, notice.document.name)
+				if notice.document.name in readable
+				else _("Notice of payment Article 12"),
 				notice.received,
 				notice.received,
 				notice.received,
@@ -371,6 +377,11 @@ def income_tax_return_tasks(master, ctx: Context) -> list[rules.Task]:
 		if not ctx.in_window(due):
 			continue
 		saved = frappe.db.get_value("Malta Tax Year", {"taxpayer": master.name, "basis_year": str(basis)})
+		prepare = {}
+		if saved and frappe.has_permission("Malta Tax Year", "read", saved):
+			prepare = report_link("Income Tax Computation Malta", malta_tax_year=saved)
+		elif not saved and frappe.has_permission(taxpayer_record.DOCTYPE, "read", master):
+			prepare = {"doctype": taxpayer_record.DOCTYPE, "name": master.name}
 		task = rules.Task(
 			rules.INCOME_TAX_RETURN,
 			master.name,
@@ -379,9 +390,7 @@ def income_tax_return_tasks(master, ctx: Context) -> list[rules.Task]:
 			date(basis, 12, 31),
 			date(basis + 1, 1, 1),
 			due,
-			prepare=report_link("Income Tax Computation Malta", malta_tax_year=saved)
-			if saved
-			else {"doctype": taxpayer_record.DOCTYPE, "name": master.name},
+			prepare=prepare,
 		)
 		if basis in filed:
 			task.done = True
@@ -401,20 +410,25 @@ def payment_kind(pay_key: str) -> str | None:
 
 
 def payment_tasks(master, company: str, ctx: Context) -> list[rules.Task]:
-	"""The payments of "Tax Payments Malta" due in the window, done when nothing is open."""
+	"""The payments of "Tax Payments Malta" due in the window, done when nothing is open; none and a note per year
+	when the user may not read the Malta Taxpayer."""
 	from malta_compliance.malta_compliance.report.tax_payments_malta import tax_payments_malta
 
+	years = range(ctx.list_from.year, ctx.year + 1)
+	refused = _("Payments {0} of {1}: {2}")
+	if not frappe.has_permission(taxpayer_record.DOCTYPE, "read", master):
+		ctx.notes += [refused.format(year, master.name, _("not readable by the user")) for year in years]
+		return []
 	people = {"Self": master.taxpayer_name or master.name, "Spouse": master.spouse_name or _("Spouse")}
 	tasks = []
-	for year in range(ctx.list_from.year, ctx.year + 1):
+	for year in years:
 		try:
 			_columns, data, _message = tax_payments_malta.execute(
 				{"company": company, "year": year, "as_of": ctx.today}
 			)
 		except (frappe.ValidationError, frappe.PermissionError) as e:
-			ctx.notes.append(
-				_("Payments {0} of {1}: {2}").format(year, master.name, frappe.utils.strip_html(str(e)))
-			)
+			reason = frappe.utils.strip_html(str(e)) or _("not readable by the user")
+			ctx.notes.append(refused.format(year, master.name, reason))
 			continue
 		for row in data:
 			kind = payment_kind(row.get("pay_key") or "")
@@ -468,7 +482,8 @@ def taxpayer_tasks(name: str, ctx: Context) -> list[rules.Task]:
 
 
 def mark_declarations(tasks: list[rules.Task]) -> None:
-	"""Marks the declarations recorded in a Malta Declaration done, with the date and reference of the record."""
+	"""Marks the declarations recorded in a Malta Declaration done, with the date of the record, and with its name and
+	reference when the user may read it."""
 	recorded = {}
 	for row in frappe.get_all(DECLARATION, fields=DECLARATION_FIELDS):
 		party = row.taxpayer if row.kind == rules.INCOME_TAX_RETURN else row.company
@@ -480,9 +495,10 @@ def mark_declarations(tasks: list[rules.Task]) -> None:
 		if row:
 			task.done = True
 			task.done_on = getdate(row.submitted_on) if row.submitted_on else None
-			task.reference = row.reference or ""
-			task.declaration = row.name
 			task.note = ""
+			if frappe.has_permission(DECLARATION, "read", row.name):
+				task.reference = row.reference or ""
+				task.declaration = row.name
 
 
 def collect(company: str | None, ctx: Context) -> list[rules.Task]:

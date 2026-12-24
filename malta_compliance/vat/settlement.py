@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from malta_compliance import rights
 from malta_compliance.vat import books, return_form
 from malta_compliance.vat.return_form import money
 
@@ -18,7 +19,8 @@ MANAGER_ROLES = ("Accounts Manager", "System Manager")
 @frappe.whitelist()
 def create_settlement(filters, filed_payable) -> str:
 	"""Creates the draft settlement entry of the period of the report filters (company, year, period, from_date,
-	to_date) for the VAT payable as filed in box 42, negative for an excess credit; returns its name."""
+	to_date) for the VAT payable as filed in box 42, negative for an excess credit; returns its name. A document that
+	stops the settlement is named only to a user able to read it."""
 	frappe.only_for(MANAGER_ROLES)
 	frappe.has_permission("Journal Entry", "create", throw=True)
 	if not books.has_settlement_fields():
@@ -26,10 +28,10 @@ def create_settlement(filters, filed_payable) -> str:
 			_("The Journal Entry fields of the VAT settlement are missing; run the migration of the site.")
 		)
 	filters = frappe._dict(frappe.parse_json(filters) if isinstance(filters, str) else filters)
-	frappe.has_permission("Company", "read", filters.company, throw=True)
+	rights.check_company(filters.company)
 	from_date, to_date = books.period(filters)
 	data = books.vat_return(filters.company, from_date, to_date)
-	problems = blocking(data)
+	problems = blocking(data, rights.Named(filters.company, data.documents))
 	if problems:
 		frappe.throw("<br>".join(problems), title=_("VAT period {0} not settled").format(data.label))
 	filed = books.cents(flt(filed_payable))
@@ -42,29 +44,30 @@ def create_settlement(filters, filed_payable) -> str:
 	return doc.name
 
 
-def blocking(data: books.ReturnData) -> list[str]:
+def blocking(data: books.ReturnData, named: rights.Named) -> list[str]:
 	"""Reasons why the books of the period cannot be settled yet."""
 	problems = []
 	for e in data.settlements:
-		problems.append(
+		text = (
 			_("The period {0} to {1} is settled by {2}.").format(e.from_date, e.to_date, e.name)
 			if e.docstatus == 1
 			else _("The draft {0} settles the period {1} to {2}; submit or delete it.").format(
 				e.name, e.from_date, e.to_date
 			)
 		)
+		problems.append(named.text(text))
 	if data.drafts:
-		problems.append(_("Drafts dated in the period: {0}.").format(", ".join(data.drafts)))
+		problems.append(_("Drafts dated in the period: {0}.").format(named.listed(data.drafts, limit=None)))
 	if data.result.unknown:
 		problems.append(
 			_("Invoices without a VAT category of the return: {0}.").format(
-				", ".join(i.name for i in data.result.unknown)
+				named.listed([i.name for i in data.result.unknown], limit=None)
 			)
 		)
 	if data.differences:
 		problems.append(
 			_("Entries on the VAT accounts that the counted invoices do not explain: {0}.").format(
-				", ".join(name for _doctype, name, _amount in data.differences)
+				named.listed([name for _doctype, name, _amount in data.differences], limit=None)
 			)
 		)
 	if not problems and data.books_payable != data.result.booked:

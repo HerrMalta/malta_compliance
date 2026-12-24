@@ -16,6 +16,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate
 
+from malta_compliance import rights
 from malta_compliance.setup.vat import (
 	AS_INVOICED_FIELD,
 	CUSTOMER_COUNTRY_FIELD,
@@ -826,29 +827,6 @@ def union_movements(company: str, first: date, last: date) -> tuple[int, list]:
 	]
 
 
-def check_company(company: str) -> None:
-	"""Refuses a company not found or not readable by the user under its User Permissions."""
-	if not company or not frappe.db.exists("Company", company):
-		frappe.throw(_("Company {0} not found.").format(company))
-	frappe.has_permission("Company", "read", company, throw=True)
-
-
-def readable(doctype: str, company: str, names) -> set[str]:
-	"""The documents of the company among names readable by the user, by the permission rules of a list of the
-	doctype (roles, User Permissions, permission query conditions)."""
-	names = list({name for name in names if name})
-	if not names:
-		return set()
-	return set(
-		frappe.get_list(
-			doctype,
-			filters={"company": company, "name": ["in", names]},
-			pluck="name",
-			limit_page_length=0,
-		)
-	)
-
-
 def article_on(record, on: date) -> int | None:
 	"""10 or 11 for the registration of the company on the date; 10 without a record."""
 	if record is None:
@@ -878,7 +856,7 @@ def place_of_supply(
 	invoice or against not readable by the user, and one of a category of the Union scheme whose lines of the kind, or all
 	lines without one of the kind, take place in different states."""
 	frappe.has_permission("Sales Invoice", "read", throw=True)
-	check_company(company)
+	rights.check_company(company)
 	for name in (invoice, against):
 		if name and frappe.db.exists("Sales Invoice", name):
 			frappe.has_permission("Sales Invoice", "read", name, throw=True)

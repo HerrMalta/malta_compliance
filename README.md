@@ -173,6 +173,23 @@ The report "Tax Calendar Malta" lists the declarations and payments of a calenda
 
 The due dates and the periods are computed in `malta_compliance/obligations/rules.py`, which imports no Frappe; the tasks are read from the books in `malta_compliance/obligations/books.py`.
 
+### Rights of the user
+
+The app applies the roles and the User Permissions of ERPNext. A user limited to one company by a User Permission on Company with "Apply To All Document Types" gets the figures and the document names of that company only from the reports, methods, lists and forms of the app, in the desk and through the REST API. Two settings of ERPNext remove this limit:
+
+- A User Permission on Company for a single document type limits the documents of that type only. The reports then answer for every company.
+- The role "Prepared Report User" gives access to the stored results of reports run by other users, for every company. A user limited to some companies must not have it.
+
+Rules of the app:
+
+- **Company**: every report and method with a company requires read permission on it. A report without the filter definitions of the desk in its call is refused in the same way.
+- **Documents of a company**: the figures of a report count every document of the company. A row or a name of a document is shown only when the user may read the document, such as an invoice of a customer allowed by the User Permissions of the user; the note under the report states the number of rows left out. "Create VAT Settlement" names the documents to be corrected by the same rule. The lines and the call-off stock of the Recapitulative Statement name each customer with its VAT number, as declared on the MTCA portal, also for a user not able to read the documents behind them.
+- **Malta Taxpayer**: the record, its Malta Tax Years and the Malta Declarations of its income tax returns hold figures of every company listed in the taxpayer. A user limited to some companies reads them, in a form, a list or a report, only when every listed company is one of them. A record shared with the user is readable without this condition; its attachments are listed in its form, but not in the list of the DocType File.
+- **Changes**: a change of a Malta Taxpayer, Malta Tax Year, Malta Declaration, Malta VAT Registration or Malta Recapitulative Entry requires the permission on the stored record and on its new values. The same is required for a change of a single row of the tables "Evidence of the Customer's Location" in the Sales Invoice and "Business Use per Year" in the Asset.
+- **Tax calendar**: for a user not able to read the Malta Taxpayer of a company, the calendar lists its income tax return with due date and status, without the names of the saved records and without the payments of the taxpayer; the note names the years of the payments left out. The report "Tax Payments Malta" is refused with a `PermissionError`.
+
+The checks are in `malta_compliance/rights.py`.
+
 ### Law check and tests
 
 `tools/law_check.py` compares the texts on legislation.mt behind the rule registers, the consolidated laws and the instruments amending the Third Schedule to the VAT Act, with `malta_compliance/assets/law_versions.json`; the workflow `.github/workflows/law-check.yml` runs it monthly and opens an issue on a change. The Class 2 tables of MTCA, the Budget speeches, and the EU texts and Commission guidance behind `malta_compliance/vat/oss_rules.py` are reviewed by hand once a year.
@@ -199,6 +216,7 @@ bench --site <test site> run-tests --module malta_compliance.tests.test_recap
 bench --site <test site> run-tests --module malta_compliance.tests.test_recap_books
 bench --site <test site> run-tests --module malta_compliance.tests.test_obligations
 bench --site <test site> run-tests --module malta_compliance.tests.test_obligations_books
+bench --site <test site> run-tests --module malta_compliance.tests.test_rights
 ```
 
 `test_tax_rules`, `test_vat_return`, `test_vat_articles_11_12`, `test_oss`, `test_place_of_supply`, `test_recap` and `test_obligations` also run without a site: `python -m unittest malta_compliance.tests.test_tax_rules malta_compliance.tests.test_vat_return malta_compliance.tests.test_vat_articles_11_12 malta_compliance.tests.test_oss malta_compliance.tests.test_place_of_supply malta_compliance.tests.test_recap malta_compliance.tests.test_obligations`.

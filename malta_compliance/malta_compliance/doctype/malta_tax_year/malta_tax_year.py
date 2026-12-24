@@ -1,8 +1,8 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import getdate
 
+from malta_compliance.rights import TAXPAYER, Record, read_record
 from malta_compliance.tax import books
 from malta_compliance.tax import taxpayer as taxpayer_record
 from malta_compliance.tax import year as tax_year
@@ -37,8 +37,7 @@ def taxpayer_defaults(taxpayer: str, basis_year: str) -> dict:
 	record, with the companies and the amounts outside the books; empty for a basis year that is not four digits."""
 	if not (basis_year or "").isdigit() or len(basis_year) != 4:
 		return {}
-	master = frappe.get_doc("Malta Taxpayer", taxpayer)
-	master.check_permission("read")
+	master = read_record(TAXPAYER, taxpayer)
 	taxpayer_record.clear_cache()
 	built = taxpayer_record.build(master, int(basis_year))
 	values = {field: built.get(field) for field in DEFAULT_FIELDS}
@@ -51,7 +50,7 @@ def taxpayer_defaults(taxpayer: str, basis_year: str) -> dict:
 	return values
 
 
-class MaltaTaxYear(Document):
+class MaltaTaxYear(Record):
 	"""Return data of one taxpayer, or of a married couple, for one basis year: tax status, the companies in the
 	books, amounts outside the books and the payments made in that year. The reports "Income Tax Computation
 	Malta", "Provisional Tax Malta" and "Social Security Contributions Malta" compute from it (docs/income-tax.md)."""

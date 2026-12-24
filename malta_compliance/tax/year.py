@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
+from malta_compliance import rights
 from malta_compliance.tax import books, income_tax, provisional_tax, rules
 
 # Persons of a record.
@@ -79,9 +80,7 @@ def find(taxpayer: str, year: int):
 		from malta_compliance.tax import taxpayer as taxpayer_record
 
 		return taxpayer_record.built_year(taxpayer, year)
-	doc = frappe.get_doc("Malta Tax Year", name)
-	doc.check_permission("read")
-	return doc
+	return rights.read_record(rights.TAX_YEAR, name)
 
 
 def _rows(doc, kind: str, person: str | None) -> list[tuple[date, Decimal]]:

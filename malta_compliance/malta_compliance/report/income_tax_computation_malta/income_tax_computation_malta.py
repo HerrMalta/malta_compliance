@@ -8,13 +8,13 @@ import frappe
 from frappe import _
 from frappe.utils import flt, formatdate
 
+from malta_compliance import rights
 from malta_compliance.tax import books, income_tax, provisional_tax, rules
 from malta_compliance.tax import year as tax_year
 
 
 def execute(filters=None):
-	doc = frappe.get_doc("Malta Tax Year", frappe._dict(filters or {}).malta_tax_year)
-	doc.check_permission("read")
+	doc = rights.read_record(rights.TAX_YEAR, frappe._dict(filters or {}).malta_tax_year)
 	try:
 		result = tax_year.tax_result(doc)
 	except rules.NotCovered as e:

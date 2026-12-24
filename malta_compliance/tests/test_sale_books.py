@@ -747,7 +747,6 @@ class TestSaleBooks(unittest.TestCase):
 			)
 
 		refused = {
-			"unknown company": lambda: treat(company="MC Test Sale Unknown"),
 			"unknown customer": lambda: treat(customer="MC Test Sale Unknown"),
 			"unknown item": lambda: treat([{**line, "item_code": "MC Test Sale Unknown"}]),
 			"kind": lambda: treat([{**line, "kind": "Unknown"}]),
@@ -765,6 +764,8 @@ class TestSaleBooks(unittest.TestCase):
 		for label, call in refused.items():
 			with self.subTest(label), self.assertRaises(frappe.ValidationError):
 				call()
+		with self.assertRaises(frappe.PermissionError):
+			treat(company="MC Test Sale Unknown")
 		zero = treat([{**line, "amount": 0}])
 		self.assertEqual((zero["lines"][0]["net"], zero["lines"][0]["tax_category"]), (0, MALTA_18))
 		self.assertEqual(treat([{**line, "rate": "12"}])["lines"][0]["rate"], 12)
@@ -1288,6 +1289,8 @@ class TestSaleBooks(unittest.TestCase):
 			"VAT Art 11 Box 2 Services EU business customer liable",
 			[(SERVICE, 100)],
 		)
+		rows = [(SERVICE, 100)]
+		own = submitted("rights own", self.small, "2026-06-10", self.consumer, SERVICES_11, rows)
 		filters = {"company": self.small, "year": 2026, "show_invoices": 1}
 		_columns, every_row, _note = vat_declaration_article_11_malta.execute(filters)
 		frappe.set_user(limited_user(self.small, self.consumer, LIMITED_SMALL_USER))
@@ -1302,7 +1305,7 @@ class TestSaleBooks(unittest.TestCase):
 			if row.get("voucher_no") and row["voucher_no"] not in listed
 		]
 		self.assertIn(other, hidden)
-		self.assertTrue(listed)
+		self.assertIn(own, listed)
 		self.assertIn(f"Rows left out ({len(hidden)})", note)
 		self.assertNotIn(other, note)
 		totals = [row for row in rows if row.get("kind") != "invoice"]

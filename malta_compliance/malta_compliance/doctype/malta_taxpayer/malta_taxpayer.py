@@ -1,12 +1,12 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 
+from malta_compliance.rights import Record
 from malta_compliance.tax import income_tax
 from malta_compliance.tax import year as tax_year
 
 
-class MaltaTaxpayer(Document):
+class MaltaTaxpayer(Record):
 	"""Facts of a taxpayer or a married couple that hold for every year: tax status, year of birth and self-occupation
 	of each person, the companies in the books and the returns as filed. The report "Tax Payments Malta" builds the
 	figures of a year from it where no Malta Tax Year record of the year exists (docs/income-tax.md)."""
@@ -33,8 +33,12 @@ class MaltaTaxpayer(Document):
 				{"parenttype": self.doctype, "company": company, "parent": ["!=", self.name or ""]},
 				"parent",
 			)
-			if other:
+			if other and frappe.has_permission(self.doctype, "read", other):
 				frappe.throw(_("Company {0} is listed by the Malta Taxpayer {1}").format(company, other))
+			if other:
+				frappe.throw(
+					_("Company {0} is listed by a Malta Taxpayer not readable by the user").format(company)
+				)
 		for prefix in ("self", "spouse"):
 			start, end = self.get(f"{prefix}_occupied_from"), self.get(f"{prefix}_occupied_until")
 			if start and end and end < start:

@@ -3,25 +3,28 @@
 Member State of the lines the rates with taxable amount and VAT, the corrections of earlier quarters, the balance per
 Member State and the total payable. The note under the report lists the due date, the sales not counted, the
 amendments of returns of the Mini One Stop Shop, the registration and the movements of 2230 Output VAT OSS.
+
+The figures count every document of the company; a row or a name of a document is shown only when the user may read it.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from malta_compliance import rights
 from malta_compliance.tax.rules import NotCovered
 from malta_compliance.vat import oss, oss_books, oss_rules, registration
 from malta_compliance.vat.place import within
 from malta_compliance.vat.return_form import money
 
 QUARTERS = ("Q1", "Q2", "Q3", "Q4")
-MAX_NAMES = 10
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	for doctype in ("Sales Invoice", "GL Entry"):
 		frappe.has_permission(doctype, "read", throw=True)
+	rights.check_company(filters.company)
 	year = cint(filters.year)
 	if year < 1000:
 		frappe.throw(_("Year {0} is not a calendar year with four digits.").format(filters.year))
@@ -29,11 +32,39 @@ def execute(filters=None):
 		frappe.throw(_("Quarter {0} is none of {1}.").format(filters.quarter, ", ".join(QUARTERS)))
 	number = QUARTERS.index(filters.quarter) + 1
 	first, last = oss_rules.quarter_bounds(year, number)
+	sales = oss_books.union_sales(filters.company, first, last)
 	try:
-		result = oss.compute(oss_books.union_sales(filters.company, first, last), oss_books.rates(), year, number)
+		result = oss.compute(sales, oss_books.rates(), year, number)
 	except NotCovered as e:
 		frappe.throw(str(e))
-	return columns(filters), rows(result, filters), "<br>".join(notes(filters.company, result, first, last))
+	drafts = oss_books.union_drafts(filters.company, first, last)
+	movements = oss_books.union_movements(filters.company, first, result.due)
+	named = rights.Named(filters.company, documents(sales, drafts, movements))
+	data = rows(result, filters, named)
+	text = left_out(result, filters, named) + notes(filters.company, result, first, last, drafts, movements, named)
+	return columns(filters), data, "<br>".join(text)
+
+
+def documents(sales, drafts: list[str], movements) -> set[tuple[str, str]]:
+	"""(doctype, name) of every document the report can name: the sales with the invoices they correct, the drafts and
+	the vouchers on 2230."""
+	names = {sale.name for sale in sales}
+	corrected = set()
+	while names:
+		corrected |= names
+		found = frappe.get_all("Sales Invoice", filters={"name": ["in", list(names)]}, pluck="return_against")
+		names = {name for name in found if name} - corrected
+	return {
+		*(("Sales Invoice", name) for name in [*corrected, *drafts]),
+		*((voucher_type, voucher) for _on, _amount, voucher_type, voucher in movements[1]),
+	}
+
+
+def left_out(result: oss.Return, filters, named: rights.Named) -> list[str]:
+	if not cint(filters.show_invoices):
+		return []
+	entered = [sale for sales in (*result.entries.values(), *result.correction_entries.values()) for sale in sales]
+	return rights.left_out(sum((sale.doctype, sale.name) not in named for sale in entered))
 
 
 def columns(filters) -> list[dict]:
@@ -63,7 +94,7 @@ def section(label: str) -> dict:
 	return {"key": "", "line": label, "kind": "section", "indent": 0, "bold": 1}
 
 
-def invoice_rows(sales, indent: int, with_base: bool = True) -> list[dict]:
+def invoice_rows(sales, indent: int, named: rights.Named) -> list[dict]:
 	return [
 		{
 			"key": "",
@@ -73,14 +104,15 @@ def invoice_rows(sales, indent: int, with_base: bool = True) -> list[dict]:
 			"bold": 0,
 			"posting_date": sale.posting_date,
 			"voucher_no": sale.name,
-			"base": flt(sale.net / 100, 2) if with_base else None,
+			"base": flt(sale.net / 100, 2),
 			"vat": flt(sale.vat / 100, 2),
 		}
 		for sale in sales
+		if (sale.doctype, sale.name) in named
 	]
 
 
-def rows(result: oss.Return, filters) -> list[dict]:
+def rows(result: oss.Return, filters, named: rights.Named) -> list[dict]:
 	"""The parts of the return. Rows carry a key for scripts reading the report: supply, state_total, correction,
 	balance, total."""
 	show = cint(filters.show_invoices)
@@ -109,7 +141,7 @@ def rows(result: oss.Return, filters) -> list[dict]:
 					}
 				)
 				if show:
-					out += invoice_rows(result.entries[key], 2)
+					out += invoice_rows(result.entries[key], 2, named)
 			out.append(
 				{
 					"key": "state_total",
@@ -137,7 +169,7 @@ def rows(result: oss.Return, filters) -> list[dict]:
 				}
 			)
 			if show:
-				out += invoice_rows(result.correction_entries[key], 2)
+				out += invoice_rows(result.correction_entries[key], 2, named)
 	out.append(section(_("Part 4: balance per Member State of consumption")))
 	for state, vat in result.balances.items():
 		out.append(
@@ -167,14 +199,7 @@ def rows(result: oss.Return, filters) -> list[dict]:
 	return out
 
 
-def listed(names: list[str]) -> str:
-	text = ", ".join(names[:MAX_NAMES])
-	if len(names) > MAX_NAMES:
-		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
-	return text
-
-
-def notes(company: str, result: oss.Return, first, last) -> list[str]:
+def notes(company: str, result: oss.Return, first, last, drafts, movements, named: rights.Named) -> list[str]:
 	lines = [
 		_(
 			"{0} {1}: submitted Sales Invoices of {2} dated {3} to {4} with a tax category of the Union scheme; {5} "
@@ -203,15 +228,16 @@ def notes(company: str, result: oss.Return, first, last) -> list[str]:
 		lines.append(_("The Malta VAT Registration of {0} lists no registration under the Union scheme.").format(company))
 	elif uncovered:
 		lines.append(
-			_("Counted sales outside the registration under the Union scheme: {0}.").format(listed(uncovered))
+			_("Counted sales outside the registration under the Union scheme: {0}.").format(named.listed(uncovered))
 		)
-	drafts = oss_books.union_drafts(company, first, last)
 	if drafts:
-		lines.append(_("Drafts dated in the quarter, not in the return until submitted: {0}.").format(listed(drafts)))
+		lines.append(
+			_("Drafts dated in the quarter, not in the return until submitted: {0}.").format(named.listed(drafts))
+		)
 	for sale, (year, number) in result.amendments:
 		lines.append(
 			_("{0} amends the return {1} of the Mini One Stop Shop by {2} for {3}; it is not part of this return.").format(
-				sale.name, oss_rules.quarter_label(year, number), money(sale.vat), sale.state
+				named.text(sale.name), oss_rules.quarter_label(year, number), money(sale.vat), sale.state
 			)
 		)
 	for sale in result.late:
@@ -219,16 +245,16 @@ def notes(company: str, result: oss.Return, first, last) -> list[str]:
 			_(
 				"{0} corrects a quarter whose correction period of {1} years has ended: VAT {2} to be settled with "
 				"{3} directly."
-			).format(sale.name, oss_rules.CORRECTION_YEARS, money(sale.vat), sale.state)
+			).format(named.text(sale.name), oss_rules.CORRECTION_YEARS, money(sale.vat), sale.state)
 		)
-	lines += result.notes
+	lines += [named.text(note) for note in result.notes]
 	if result.refunds:
 		lines.append(
 			_("Negative balances are not set off; each Member State reimburses its amount: {0}.").format(
 				", ".join(f"{state} {money(amount)}" for state, amount in result.refunds.items())
 			)
 		)
-	opening, moved = oss_books.union_movements(company, first, result.due)
+	opening, moved = movements
 	quarter_vat = sum(sale.vat for sale in result.counted)
 	lines.append(
 		_(
@@ -237,7 +263,11 @@ def notes(company: str, result: oss.Return, first, last) -> list[str]:
 		).format(
 			money(-opening),
 			money(quarter_vat),
-			listed([f"{on} {voucher} ({money(amount)})" for on, amount, _type, voucher in moved]) or _("none"),
+			named.listed(
+				[voucher for _on, _amount, _type, voucher in moved],
+				[f"{on} {voucher} ({money(amount)})" for on, amount, _type, voucher in moved],
+			)
+			or _("none"),
 		)
 	)
 	lines.append(

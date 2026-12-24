@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from malta_compliance import rights
 from malta_compliance.tax import books
 from malta_compliance.tax import taxpayer as taxpayer_record
 from malta_compliance.tax import year as tax_year
@@ -34,7 +35,7 @@ ROW_KINDS = {
 def payment_accounts(company: str) -> dict:
 	"""The accounts a tax payment of the company can be paid from, bank and cash accounts first and 3200 Drawings
 	last, and the company's default bank account."""
-	frappe.has_permission("Company", "read", company, throw=True)
+	rights.check_company(company)
 	accounts = frappe.get_all(
 		"Account",
 		filters={"company": company, "is_group": 0, "disabled": 0, "account_type": ["in", PAID_FROM_TYPES]},

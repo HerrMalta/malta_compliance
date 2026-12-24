@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
+from malta_compliance import rights
 from malta_compliance.tax import allocation, class2, income_tax, rules
 from malta_compliance.tax import year as tax_year
 
@@ -18,8 +19,7 @@ PERIOD_LABELS = ("January to April", "May to August", "September to December")
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	doc = frappe.get_doc("Malta Tax Year", filters.malta_tax_year)
-	doc.check_permission("read")
+	doc = rights.read_record(rights.TAX_YEAR, filters.malta_tax_year)
 	today = getdate(filters.as_of or nowdate())
 	data, lines = [], []
 	warning = rules.review_warning(tax_year.basis_year(doc))

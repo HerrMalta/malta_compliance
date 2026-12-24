@@ -13,13 +13,12 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from malta_compliance.vat import declaration, declaration_books, oss_books, registration, rules
+from malta_compliance import rights
+from malta_compliance.vat import declaration, declaration_books, registration, rules
 from malta_compliance.vat.books import INVOICE_DOCTYPES
 from malta_compliance.vat.categories import ARTICLE_11_BOXES
 from malta_compliance.vat.return_form import money
 
-# Names listed in a note before the rest is counted.
-MAX_NAMES = 10
 # Last year whose limits are in Maltese liri.
 LAST_LIRI_YEAR = 2007
 
@@ -28,6 +27,7 @@ def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	for doctype in ("Sales Invoice", "Purchase Invoice", registration.DOCTYPE):
 		frappe.has_permission(doctype, "read", throw=True)
+	rights.check_company(filters.company)
 	year = cint(filters.year)
 	record = registration.get(filters.company)
 	if record is None:
@@ -57,7 +57,7 @@ def readable_names(company: str, documents, drafts: list[str]) -> set[tuple[str,
 	found = set()
 	for doctype in INVOICE_DOCTYPES:
 		names = [d.name for d in documents if d.doctype == doctype] + drafts
-		found |= {(doctype, name) for name in oss_books.readable(doctype, company, names)}
+		found |= {(doctype, name) for name in rights.readable(doctype, company, names)}
 	return found
 
 
@@ -175,20 +175,9 @@ def counted_turnover(document: declaration.Document) -> float | None:
 	return flt(declaration.turnover_amount(document, version) / 100, 2)
 
 
-def listed(names: list[str], hidden: int = 0) -> str:
-	"""At most MAX_NAMES names, then the number of further names and of the names of invoices not readable by the
-	user."""
-	text = ", ".join(names[:MAX_NAMES])
-	if len(names) > MAX_NAMES:
-		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
-	if hidden:
-		text += (" " + _("and") + " " if text else "") + _("{0} not readable by the user").format(hidden)
-	return text
-
-
 def listed_documents(found: list[declaration.Document], readable) -> str:
 	shown = [d.name for d in found if is_readable(d, readable)]
-	return listed(shown, len(found) - len(shown))
+	return rights.listed(shown, len(found) - len(shown))
 
 
 def notes(
@@ -232,7 +221,7 @@ def notes(
 	if drafts:
 		lines.append(
 			_("Drafts dated in the year, not in the declaration until submitted: {0}.").format(
-				listed(
+				rights.listed(
 					[name for name in drafts if draft_readable(name, readable)],
 					sum(not draft_readable(name, readable) for name in drafts),
 				)

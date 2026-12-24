@@ -1,12 +1,12 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import getdate
 
+from malta_compliance.rights import Record
 from malta_compliance.vat import oss_rules, registration
 
 
-class MaltaVATRegistration(Document):
+class MaltaVATRegistration(Record):
 	"""VAT registrations of a company: under Article 10 or Article 11 with the dates of each, under Article 12 beside
 	Article 11, under the Union scheme beside Article 10 or Article 12, and the options for the place of supply in the
 	customer's Member State. The reports "VAT Declaration Article 11 Malta", "VAT Article 12 Malta", "OSS Return

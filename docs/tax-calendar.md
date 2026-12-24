@@ -69,6 +69,10 @@ Such a date is entered in the table "Postponed Due Dates" of Malta Compliance Se
 
 The year filter selects the year of the due date. A task due in an earlier year and not done is listed in every later year. Tasks due before "List Tasks Due From" of the settings are not listed; without that date, the list starts on 1 January of the year before the selected year.
 
+## Rights of the user
+
+Without a company in the filter, the report lists the companies and the Malta Taxpayers readable by the user. With a company, it lists the tasks of the company and of the Malta Taxpayer listing it. A user limited to some companies reads a Malta Taxpayer only when every company listed in it is one of them; for another user the income tax return is listed with its due date and status, and the reference, the name of the Malta Declaration and the link to the saved Malta Tax Year are left out. The payments of the taxpayer cover every listed company and are left out as well; the note under the report names their years. The task of a notice of payment names the supplier and the Purchase Invoice only when the user may read the invoice.
+
 ## Readings
 
 | Point | Reading applied | Grounds |

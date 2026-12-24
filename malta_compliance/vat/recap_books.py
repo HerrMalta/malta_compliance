@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate
 
+from malta_compliance import rights
 from malta_compliance.vat import recap, recap_rules, registration
 from malta_compliance.vat.books import cents
 from malta_compliance.vat.oss_books import corrections, has_column, item_rows, rows_facts
@@ -179,7 +180,7 @@ def own_vat_number(company: str) -> str:
 
 def check_permission(company: str) -> None:
 	frappe.has_permission("Sales Invoice", "read", throw=True)
-	frappe.has_permission("Company", "read", company, throw=True)
+	rights.check_company(company)
 
 
 @frappe.whitelist(methods=["GET"])

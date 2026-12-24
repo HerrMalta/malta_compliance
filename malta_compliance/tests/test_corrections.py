@@ -276,9 +276,9 @@ class TestCorrections(unittest.TestCase):
 	def test_credit_note_below_the_threshold_of_its_year(self):
 		"""An electronic service of 2024 below the threshold, credited after the threshold is exceeded in 2026: the
 		original decides, with and without a tax category."""
-		for company, article, malta, union, total in (
-			(self.company, registration.ARTICLE_10, MALTA_18, UNION, 200),
-			(self.assets, registration.ARTICLE_11, SERVICES_11, UNION_11, 600),
+		for company, article, malta, union in (
+			(self.company, registration.ARTICLE_10, MALTA_18, UNION),
+			(self.assets, registration.ARTICLE_11, SERVICES_11, UNION_11),
 		):
 			with self.subTest(company=company), rolled_back():
 				set_periods(
@@ -286,6 +286,7 @@ class TestCorrections(unittest.TestCase):
 					(article, "2023-01-01", None),
 					(registration.UNION_SCHEME, "2023-01-01", None),
 				)
+				booked = oss_books.place_of_supply(company, "2024-06-10", TBE, "DE", net=0)["threshold"]
 				old = submitted(
 					"t1", company, "2024-06-10", self.consumer, malta, [(SERVICE, 200, ELECTRONIC)]
 				)
@@ -311,7 +312,8 @@ class TestCorrections(unittest.TestCase):
 					)
 					self.assertEqual((answer["where"], answer["categories"][0]), ("MT", malta))
 					self.assertEqual(
-						(answer["threshold"]["year"], answer["threshold"]["total"]), (2024, total)
+						(answer["threshold"]["year"], answer["threshold"]["total"]),
+						(2024, booked["total"] + 200),
 					)
 					self.assertFalse(answer["threshold"]["exceeded"])
 				own = oss_books.place_of_supply(company, "2026-03-01", TBE, "DE", net=200)

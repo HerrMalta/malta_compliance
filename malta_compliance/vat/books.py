@@ -41,7 +41,8 @@ class ReturnData:
 	"""The return of a period and the state of the books behind it. expected: debit minus credit per VAT account of
 	each counted invoice; differences: vouchers whose entries on the VAT accounts differ from the counted invoices,
 	with the sum of the absolute differences; movements: debit minus credit per cleared account key in the period,
-	without settlement entries."""
+	without settlement entries; documents: (doctype, name) of every document the return can name, a draft with both
+	invoice doctypes."""
 
 	company: str
 	from_date: date
@@ -53,6 +54,7 @@ class ReturnData:
 	differences: list[tuple[str, str, int]] = field(default_factory=list)
 	movements: dict[str, int] = field(default_factory=dict)
 	settlements: list = field(default_factory=list)
+	documents: set[tuple[str, str]] = field(default_factory=set)
 
 	@property
 	def label(self) -> str:
@@ -193,6 +195,12 @@ def vat_return(
 				movements[cleared[account]] += amount
 	data.movements = {key: movements[key] for key in CLEARED}
 	data.settlements = settlements(company, accounts, from_date, to_date)
+	data.documents = {
+		*expected,
+		*((doctype, name) for doctype in INVOICE_DOCTYPES for name in drafts),
+		*((doctype, name) for doctype, name, _difference in data.differences),
+		*(("Journal Entry", entry.name) for entry in data.settlements),
+	}
 	return data
 
 

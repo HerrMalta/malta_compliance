@@ -1,13 +1,15 @@
 """VAT return of a period in the lines of the tax accountant's worksheet and the boxes of the return form, computed
 from the submitted invoices by their tax categories (README, "VAT return"). The note under the report lists the
 checks of the books: invoices outside the return, held drafts, entries on the VAT accounts not explained by the
-counted invoices, and the settlement entry of the period.
+counted invoices, and the settlement entry of the period. The boxes count every invoice of the company; a row or a
+name of a document is shown only when the user may read it.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import flt
 
+from malta_compliance import rights
 from malta_compliance.vat import books
 from malta_compliance.vat.return_form import (
 	BASE_ONLY,
@@ -22,8 +24,6 @@ from malta_compliance.vat.return_form import (
 )
 
 INDENT = {SECTION: 0, SUB: 2, FINAL: 0, RESULT: 0}
-# Names listed in a note before the rest is counted.
-MAX_NAMES = 10
 VAT_ACCOUNT_NUMBERS = "1310, 1320, 2210, 2220 and 3230"
 
 
@@ -31,6 +31,7 @@ def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	for doctype in ("Sales Invoice", "Purchase Invoice", "GL Entry"):
 		frappe.has_permission(doctype, "read", throw=True)
+	rights.check_company(filters.company)
 	from_date, to_date = books.period(filters)
 	data = books.vat_return(
 		filters.company,
@@ -40,7 +41,8 @@ def execute(filters=None):
 		books.cents(filters.adjustment_registered_person),
 		books.cents(filters.excess_credit_bf),
 	)
-	return columns(filters), rows(data, filters), "<br>".join(notes(data))
+	named = rights.Named(filters.company, data.documents)
+	return columns(filters), rows(data, filters, named), "<br>".join(notes(data, filters, named))
 
 
 def columns(filters) -> list[dict]:
@@ -64,7 +66,7 @@ def columns(filters) -> list[dict]:
 	return result
 
 
-def rows(data: books.ReturnData, filters) -> list[dict]:
+def rows(data: books.ReturnData, filters, named: rights.Named) -> list[dict]:
 	"""One row per line of the return; with show_invoices, the invoices of a line follow it. Rows carry the form's
 	box numbers of both columns (base_box, tax_box) for scripts reading the report."""
 	result = []
@@ -88,6 +90,8 @@ def rows(data: books.ReturnData, filters) -> list[dict]:
 		result.append(row)
 		if filters.show_invoices:
 			for invoice, entered_base, entered_tax in data.result.entries.get(line.key, []):
+				if (invoice.doctype, invoice.name) not in named:
+					continue
 				result.append(
 					{
 						"key": "",
@@ -107,16 +111,13 @@ def rows(data: books.ReturnData, filters) -> list[dict]:
 	return result
 
 
-def listed(names: list[str]) -> str:
-	text = ", ".join(names[:MAX_NAMES])
-	if len(names) > MAX_NAMES:
-		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
-	return text
-
-
-def notes(data: books.ReturnData) -> list[str]:
+def notes(data: books.ReturnData, filters, named: rights.Named) -> list[str]:
 	result = data.result
-	lines = [
+	hidden = 0
+	if filters.show_invoices:
+		entered = [invoice for entries in result.entries.values() for invoice, _base, _tax in entries]
+		hidden = sum((invoice.doctype, invoice.name) not in named for invoice in entered)
+	lines = rights.left_out(hidden) + [
 		_(
 			"{0}: submitted Sales and Purchase Invoices of {1} dated {2} to {3}, without opening invoices; {4} "
 			"counted, {5} with the category {6}."
@@ -133,7 +134,7 @@ def notes(data: books.ReturnData) -> list[str]:
 	if result.unknown:
 		lines.append(
 			_("Not in the return, without a VAT category of the return: {0}.").format(
-				listed([i.name for i in result.unknown])
+				named.listed([i.name for i in result.unknown])
 			)
 		)
 	if result.other_registration:
@@ -141,12 +142,12 @@ def notes(data: books.ReturnData) -> list[str]:
 			_(
 				"Not in the return, a credit note or debit note with the tax category of the invoice it corrects, one "
 				"of a registration under Article 11 or Article 12: {0}."
-			).format(listed([i.name for i in result.other_registration]))
+			).format(named.listed([i.name for i in result.other_registration]))
 		)
 	if data.drafts:
 		lines.append(
 			_("Drafts dated in the period, not in the return until submitted: {0}.").format(
-				listed(data.drafts)
+				named.listed(data.drafts)
 			)
 		)
 	booked = _("the invoices as booked give {0}").format(money(result.booked))
@@ -159,16 +160,20 @@ def notes(data: books.ReturnData) -> list[str]:
 			"add the boxes as shown, as on the return form. VAT payable without boxes 40 and 41: {0}, {1}."
 		).format(money(result.tax("26") - result.tax("33")), booked)
 	)
-	lines += result.notes
+	lines += [named.text(note) for note in result.notes]
 	if data.ignored_rows:
-		lines.append(_("Tax rows not counted as VAT: {0}.").format(listed(data.ignored_rows)))
+		rows_text = [named.text(row) for row in data.ignored_rows]
+		lines.append(_("Tax rows not counted as VAT: {0}.").format(rights.listed(rows_text)))
 	if data.differences:
 		lines.append(
 			_(
 				"Ledger check: entries on the VAT accounts {0} not explained by the counted invoices: {1}."
 			).format(
 				VAT_ACCOUNT_NUMBERS,
-				listed([f"{name} ({money(amount)})" for _doctype, name, amount in data.differences]),
+				named.listed(
+					[name for _doctype, name, _amount in data.differences],
+					[f"{name} ({money(amount)})" for _doctype, name, amount in data.differences],
+				),
 			)
 		)
 	else:
@@ -177,7 +182,7 @@ def notes(data: books.ReturnData) -> list[str]:
 				VAT_ACCOUNT_NUMBERS
 			)
 		)
-	lines += settlement_notes(data)
+	lines += [named.text(note) for note in settlement_notes(data)]
 	return lines
 
 

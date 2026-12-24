@@ -4,12 +4,15 @@ and the balancing statement of a disposal (ITA art. 24); for intellectual proper
 instead (ITA art. 5). Totals per line of the MTCA profit and loss form: 22 intellectual property, 23 industrial
 buildings, 24 wear and tear. Unabsorbed allowances (art. 14(1)(f) proviso (ii)) and the part (b) of the one-year
 option above the qualifying income are computed outside the app; the report shows the check value for the latter.
+
+The figures count every asset of the company; a row or a name of an asset is shown only when the user may read it.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from malta_compliance import rights
 from malta_compliance.assets import allowance, balancing, rules
 from malta_compliance.assets.depreciation import booked_allowances
 from malta_compliance.setup.capital_allowances import (
@@ -24,19 +27,25 @@ FORM_LINES = {INTELLECTUAL_PROPERTY: "22", INDUSTRIAL_BUILDING: "23", WEAR_AND_T
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
+	frappe.has_permission("Asset", "read", throw=True)
+	rights.check_company(filters.company)
 	fy = frappe.get_cached_doc("Fiscal Year", filters.fiscal_year)
 	start, end = getdate(fy.year_start_date), getdate(fy.year_end_date)
 	data, totals, ip_parts = [], {}, [0.0, 0.0]
-	for name in malta_assets(filters.company, start, end):
+	names = malta_assets(filters.company, start, end)
+	named = rights.Named(filters.company, [("Asset", name) for name in names])
+	for name in names:
 		asset = frappe.get_doc("Asset", name)
 		row = asset_row(asset, start, end)
-		data.append(row)
+		if ("Asset", name) in named:
+			data.append(row)
 		line = FORM_LINES[row["rule"]]
 		totals[line] = totals.get(line, 0) + row["deductible"]
 		totals["balancing"] = totals.get("balancing", 0) + flt(row.get("balancing"))
 		ip_parts[0] += flt(row.get("ip_part_a"))
 		ip_parts[1] += flt(row.get("ip_part_b"))
-	message = summary_message(filters.company, start, end, ip_parts)
+	notes = [*rights.left_out(len(named.hidden)), summary_message(filters.company, start, end, ip_parts)]
+	message = "<br>".join(note for note in notes if note)
 	return columns(), data, message, None, report_summary(totals)
 
 

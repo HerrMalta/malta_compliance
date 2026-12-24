@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from malta_compliance import rights
 from malta_compliance.setup.vat import AS_INVOICED_FIELD
 from malta_compliance.tax.rules import NotCovered
 from malta_compliance.vat import oss_books, oss_rules, place, registration
@@ -20,21 +21,19 @@ from malta_compliance.vat.categories import UNION_SCHEME
 from malta_compliance.vat.oss_rules import GOODS, MALTA, OUTSIDE_EU, TBE
 from malta_compliance.vat.return_form import money
 
-MAX_NAMES = 10
-
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	for doctype in ("Sales Invoice", "Item"):
 		frappe.has_permission(doctype, "read", throw=True)
-	oss_books.check_company(filters.company)
+	rights.check_company(filters.company)
 	year = cint(filters.year)
 	if year < 1000:
 		frappe.throw(_("Year {0} is not a calendar year with four digits.").format(filters.year))
 	seller, invoices, record = oss_books.seller(filters.company, year)
 	state = seller.year(year)
 	named = [name for line in seller.by_year(year) for name in (line.invoice, line.against)]
-	readable = oss_books.readable("Sales Invoice", filters.company, named)
+	readable = rights.readable("Sales Invoice", filters.company, named)
 	checked = check(seller, invoices, record, year, readable)
 	return (
 		columns(),
@@ -224,17 +223,6 @@ def invoice_label(line) -> str:
 	return f"{kind}, {who}"
 
 
-def listed(names: list[str], hidden: int = 0) -> str:
-	"""At most MAX_NAMES names, then the number of further names and of the names of invoices not readable by the
-	user."""
-	text = ", ".join(names[:MAX_NAMES])
-	if len(names) > MAX_NAMES:
-		text += " " + _("and {0} more").format(len(names) - MAX_NAMES)
-	if hidden:
-		text += (" " + _("and") + " " if text else "") + _("{0} not readable by the user").format(hidden)
-	return text
-
-
 def notes(seller, state, checked, record, year: int, readable: set[str], filters) -> list[str]:
 	lines = []
 	left_out = [
@@ -315,7 +303,7 @@ def notes(seller, state, checked, record, year: int, readable: set[str], filters
 	if problems:
 		shown = [entry["line"].invoice for entry in problems if entry["line"].invoice in readable]
 		lines.append(
-			_("Sales to check ({0}): {1}.").format(len(problems), listed(shown, len(problems) - len(shown)))
+			_("Sales to check ({0}): {1}.").format(len(problems), rights.listed(shown, len(problems) - len(shown)))
 		)
 	else:
 		lines.append(_("Every sale has a fitting tax category and sufficient evidence."))
@@ -325,7 +313,7 @@ def notes(seller, state, checked, record, year: int, readable: set[str], filters
 		lines.append(
 			_("Tax as Invoiced ({0}): {1}.").format(
 				len(marked),
-				listed(
+				rights.listed(
 					[
 						f"{entry['line'].invoice} {entry['category']} ({_('expected')} {entry['expected'] or _('not decided')})"
 						for entry in shown

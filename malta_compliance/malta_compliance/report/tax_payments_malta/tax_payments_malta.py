@@ -5,6 +5,8 @@ the amount open. A saved Malta Tax Year of a year takes precedence over the year
 (docs/income-tax.md). Each row carries the key and the company under which "Record Payment" books it
 (tax/payment.py): provisional tax and the balance of the tax in the report's company, Class 2 in the company of the
 person's trade.
+
+The payments cover every company of the Malta Taxpayer; a user not able to read it is refused with a PermissionError.
 """
 
 from decimal import Decimal
@@ -13,6 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
+from malta_compliance import rights
 from malta_compliance.malta_compliance.report.provisional_tax_malta import provisional_tax_malta
 from malta_compliance.malta_compliance.report.social_security_contributions_malta import (
 	social_security_contributions_malta as class2_report,
@@ -26,6 +29,7 @@ def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	frappe.has_permission("Malta Taxpayer", "read", throw=True)
 	frappe.has_permission("Malta Tax Year", "read", throw=True)
+	rights.check_company(filters.company)
 	taxpayer_record.clear_cache()
 	year = int(filters.year)
 	today = getdate(filters.as_of or nowdate())
@@ -35,6 +39,10 @@ def execute(filters=None):
 			_("No Malta Taxpayer lists the company {0}. Create one under Malta Taxpayer.").format(
 				filters.company
 			)
+		)
+	if not frappe.has_permission(taxpayer_record.DOCTYPE, "read", name):
+		frappe.throw(
+			_("The Malta Taxpayer of {0} is not readable by the user.").format(filters.company), frappe.PermissionError
 		)
 	doc = tax_year.find(name, year)
 	if doc is None:

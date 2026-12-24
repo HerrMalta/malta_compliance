@@ -11,6 +11,7 @@ from decimal import Decimal
 import frappe
 from frappe.utils import getdate
 
+from malta_compliance import rights
 from malta_compliance.tax import books, income_tax, provisional_tax, rules
 from malta_compliance.tax import year as tax_year
 
@@ -56,8 +57,7 @@ def built_year(taxpayer: str, year: int):
 	if key not in cache:
 		cache[key] = None
 		if frappe.db.exists(DOCTYPE, taxpayer):
-			master = frappe.get_doc(DOCTYPE, taxpayer)
-			master.check_permission("read")
+			master = rights.read_record(DOCTYPE, taxpayer)
 			start = first_year(master)
 			if start is not None and year >= start:
 				cache[key] = build(master, year)

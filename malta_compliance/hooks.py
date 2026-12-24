@@ -133,13 +133,18 @@ app_include_icons = ["/assets/malta_compliance/icons/module-icons.svg"]
 # -----------
 # Permissions evaluated in scripted ways
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+# The records of a Malta Taxpayer hold figures of every company listed in it (rights.py).
+permission_query_conditions = {
+	"Malta Taxpayer": "malta_compliance.rights.list_conditions",
+	"Malta Tax Year": "malta_compliance.rights.list_conditions",
+	"Malta Declaration": "malta_compliance.rights.list_conditions",
+	"File": "malta_compliance.rights.file_conditions",
+}
+
+has_permission = {
+	"Malta Tax Year": "malta_compliance.rights.record_permission",
+	"Malta Declaration": "malta_compliance.rights.record_permission",
+}
 
 # Document Events
 # ---------------

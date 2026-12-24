@@ -21,6 +21,7 @@ from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.meta import get_field_precision
 from frappe.utils import cint, flt, getdate
 
+from malta_compliance import rights
 from malta_compliance.setup.vat import (
 	AS_INVOICED_FIELD,
 	CUSTOMER_COUNTRY_FIELD,
@@ -391,7 +392,7 @@ def treatment(company: str, posting_date: str, customer, lines, facts=None, amou
 	without a recorded rate of its Member State; a case the app does not decide in "not_covered". Refuses a company,
 	customer or item not found or not readable by the user, an unknown name, and a value outside its list."""
 	frappe.has_permission("Sales Invoice", "read", throw=True)
-	oss_books.check_company(company)
+	rights.check_company(company)
 	on = getdate(posting_date)
 	buyer = customer_facts(customer)
 	facts = frappe._dict(frappe.parse_json(facts) if isinstance(facts, str) else (facts or {}))

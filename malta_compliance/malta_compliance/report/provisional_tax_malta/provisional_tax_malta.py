@@ -9,14 +9,14 @@ import frappe
 from frappe import _
 from frappe.utils import flt, formatdate, getdate, nowdate
 
+from malta_compliance import rights
 from malta_compliance.tax import allocation, income_tax, provisional_tax, rules
 from malta_compliance.tax import year as tax_year
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	doc = frappe.get_doc("Malta Tax Year", filters.malta_tax_year)
-	doc.check_permission("read")
+	doc = rights.read_record(rights.TAX_YEAR, filters.malta_tax_year)
 	data, text = compute(doc, getdate(filters.as_of or nowdate()))
 	return columns(), data, text
 
