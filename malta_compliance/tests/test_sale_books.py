@@ -1447,6 +1447,7 @@ class TestSaleBooks(unittest.TestCase):
 			# ERPNext computes no line values of a consolidated invoice; they come from the draft saved without the
 			# mark, as from the POS Invoices of a closing entry.
 			doc.is_consolidated = 1
+			doc.flags.is_consolidated = True
 			doc.submit()
 		_columns, rows, note = place_of_supply_threshold_malta.execute(
 			{"company": self.company, "year": 2026, "show_invoices": 0}
