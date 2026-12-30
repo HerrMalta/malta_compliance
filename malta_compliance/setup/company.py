@@ -16,8 +16,9 @@ import frappe
 from erpnext.accounts.doctype.account.chart_of_accounts.chart_of_accounts import create_charts
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from malta_compliance.setup import capital_allowances, tax, vat
+from malta_compliance.setup import capital_allowances, sales_defaults, tax, vat
 from malta_compliance.setup.vat import account, ensure_registration, setup_vat
+from malta_compliance.vat import registration
 
 CHART_FILE = os.path.join(os.path.dirname(__file__), "chart_self_employed.json")
 # Keys of a chart node that are account properties, not child accounts.
@@ -106,6 +107,8 @@ def setup_company(
 	registered = ensure_registration(
 		company.name, vat_article, tax_id, vat_registered_from, activity, article_12_number, article_12_from
 	)
+	if not registered:
+		sales_defaults.sync(registration.get(company.name))
 	allowances = capital_allowances.setup_capital_allowances(company.name, create_fields=False)
 	ensure_service_item(company.name)
 	if default_company:

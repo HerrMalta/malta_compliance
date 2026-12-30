@@ -289,7 +289,13 @@ override_doctype_class = {
 	"Asset Depreciation Schedule": "malta_compliance.assets.schedule.MaltaAssetDepreciationSchedule",
 }
 
+scheduler_events = {"daily": ["malta_compliance.setup.sales_defaults.sync_all"]}
+
 doc_events = {
+	"Malta VAT Registration": {
+		"on_update": "malta_compliance.setup.sales_defaults.sync",
+		"on_trash": "malta_compliance.setup.sales_defaults.sync",
+	},
 	"Asset": {
 		"before_validate": "malta_compliance.assets.events.asset_before_validate",
 		"validate": "malta_compliance.assets.events.asset_validate",

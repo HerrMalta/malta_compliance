@@ -103,6 +103,16 @@ The record "Malta VAT Registration" holds the registrations of a company with th
 
 The rules are held with their periods of validity, from 1999, and their sources in `malta_compliance/vat/rules.py`; the boxes, the limit tests and the notices are computed in `malta_compliance/vat/declaration.py` and `malta_compliance/vat/article12.py`. The three modules import no Frappe. `REVIEWED_UP_TO` names the last calendar year checked against the sources; later years produce a warning.
 
+### Default sales taxes
+
+The app sets the default Sales Taxes and Charges Template of a company from its current VAT registration. ERPNext enters the default in a new sale without a template. Submitted invoices do not change.
+
+- **Article 10**: the template "VAT Box 18/23 Malta 18%".
+- **Article 11**: "VAT Art 11 Box 1 Sale of goods" for the activity *Supply of goods*, otherwise "VAT Art 11 Box 2 Services in Malta". The app creates both templates with the category of the declaration and without VAT rows.
+- **Article 12 alone, or no current registration**: no default.
+
+The category and the rate are checked for each sale, because the registration does not determine them. A default set by hand to another template is not changed, and a disabled template stays disabled. The registration is read when it is saved and once a day, so a registration with a later first day takes effect on that day.
+
 ### Place of supply and tax treatment of a sale
 
 The app decides the place of supply of every sale of a company established only in Malta and registered under Article 10 or Article 11, by the rules of the Third Schedule to the VAT Act with their periods since 2010, and the tax categories fitting that place. The legal basis, with citations, the periods of the rules and the points no source settles, is in [docs/place-of-supply.md](docs/place-of-supply.md).
@@ -207,6 +217,7 @@ bench --site <test site> run-tests --module malta_compliance.tests.test_vat_retu
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_rates_books
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_articles_11_12
 bench --site <test site> run-tests --module malta_compliance.tests.test_vat_registration
+bench --site <test site> run-tests --module malta_compliance.tests.test_sales_defaults
 bench --site <test site> run-tests --module malta_compliance.tests.test_oss
 bench --site <test site> run-tests --module malta_compliance.tests.test_oss_books
 bench --site <test site> run-tests --module malta_compliance.tests.test_place_of_supply

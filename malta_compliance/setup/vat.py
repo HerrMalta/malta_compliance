@@ -2,7 +2,7 @@
 the Union scheme, the Item Tax Templates of the Maltese rates and the record "Malta VAT Registration"; the Journal
 Entry fields of the VAT settlement (vat/settlement.py); and the fields of the facts of a sale on Item, Sales Invoice,
 Sales Invoice Item and Customer (docs/place-of-supply.md). An Article 11 company charges no VAT and books purchases
-gross, so its own categories have no templates, except those of the Union scheme.
+gross. Its domestic sales templates carry only the category (sales_defaults.py).
 """
 
 import frappe
